@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import org.junit.jupiter.api.Test;
 
 class MonitorTest {
@@ -60,6 +62,31 @@ class MonitorTest {
             assertEquals(List.of("works", "breaks"), spans.stream().map(Span::name).toList());
             assertFalse(spans.get(0).failed());
             assertEquals("why", spans.get(1).error());
+        });
+    }
+
+    @Test
+    void logLinesAreSavedWithTheirTraceAndError() {
+        TestDatabase.use(database -> {
+            LogRepository repository = new LogRepository(database);
+            DatabaseLog log = new DatabaseLog(repository);
+            Trace.resume("trace-c");
+            LogRecord warning = new LogRecord(Level.WARNING, "Shot {0} failed\0");
+            warning.setParameters(new Object[] {7});
+            warning.setLoggerName("com.kathareel.Somewhere");
+            warning.setThrown(new IllegalStateException("why"));
+            log.publish(new LogRecord(Level.INFO, "started"));
+            log.publish(new LogRecord(Level.FINE, "too small to keep"));
+            log.publish(warning);
+            log.close();
+
+            List<LogLine> lines = repository.findByTrace("trace-c");
+            assertEquals(List.of("started", "Shot 7 failed"), lines.stream().map(LogLine::message).toList());
+            assertEquals("Somewhere", lines.get(1).source());
+            assertTrue(lines.get(1).error().contains("IllegalStateException: why"));
+            assertEquals(List.of(lines.get(1)), repository.findProblems());
+            repository.deleteOlderThan(Duration.ofSeconds(-60));
+            assertTrue(repository.findByTrace("trace-c").isEmpty());
         });
     }
 

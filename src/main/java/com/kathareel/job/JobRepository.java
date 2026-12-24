@@ -99,12 +99,14 @@ final class JobRepository {
                 + " WHERE id = ? AND status IN ('WAITING', 'RUNNING')", jobId) == 1;
     }
 
-    List<Job> findRecent(int limit) {
+    List<Job> findRecent(String createdBy, int limit) {
         return database.inTransaction(connection -> {
             try (PreparedStatement query = connection.prepareStatement("""
-                    SELECT * FROM jobs ORDER BY (status IN ('WAITING', 'RUNNING')) DESC, created_at DESC
+                    SELECT * FROM jobs WHERE created_by = ?
+                    ORDER BY (status IN ('WAITING', 'RUNNING')) DESC, created_at DESC
                     LIMIT ?""")) {
-                query.setInt(1, limit);
+                query.setString(1, createdBy);
+                query.setInt(2, limit);
                 return readJobs(query);
             }
         });

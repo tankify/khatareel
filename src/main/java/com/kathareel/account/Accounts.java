@@ -1,6 +1,7 @@
 package com.kathareel.account;
 
 import com.kathareel.database.Database;
+import com.kathareel.guard.ContentRules;
 import com.kathareel.guard.RateLimiter;
 import com.kathareel.web.Role;
 import java.nio.charset.StandardCharsets;
@@ -8,17 +9,20 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Use cases for people: signing in and out, passwords and roles. */
 public final class Accounts {
 
-    static final Duration SESSION_LENGTH = Duration.ofDays(7);
+    /** People are signed out after this time without a click, a key or a scroll. */
+    static final Duration IDLE_TIME = Duration.ofHours(1);
 
     private static final System.Logger LOG = System.getLogger(Accounts.class.getName());
     private static final int MIN_PASSWORD_LENGTH = 8;
@@ -26,18 +30,21 @@ public final class Accounts {
     private static final int TOKEN_BYTES = 32;
     private static final int SIGN_IN_TRIES = 5;
     private static final Duration SIGN_IN_WINDOW = Duration.ofMinutes(5);
+    private static final int NEW_ACCOUNTS_PER_HOUR = 20;
     /** Checked when the name is unknown, so that the answer takes as long as for a real person. */
     private static final String NOBODY = Passwords.hash("nobody");
 
     private final AccountRepository repository;
     private final InstantSource clock;
     private final RateLimiter signInLimit;
+    private final RateLimiter signUpLimit;
     private final SecureRandom random = new SecureRandom();
 
     public Accounts(Database database, InstantSource clock) {
         this.repository = new AccountRepository(database);
         this.clock = clock;
         this.signInLimit = new RateLimiter(SIGN_IN_TRIES, SIGN_IN_WINDOW, clock);
+        this.signUpLimit = new RateLimiter(NEW_ACCOUNTS_PER_HOUR, Duration.ofHours(1), clock);
     }
 
     /** Creates the first people when there are none, so that somebody can sign in. */
@@ -48,6 +55,8 @@ public final class Accounts {
             repository.save(User.create("Admin", Role.ADMIN, startingPassword));
             LOG.log(System.Logger.Level.INFO, "Created the users Chirag and Admin with the starting password");
         }
+        // Work from before accounts existed, and stories made in the terminal, are Chirag's.
+        repository.findByName("Chirag").ifPresent(chirag -> repository.giveIdeasWithoutOwnerTo(chirag.id()));
     }
 
     /** @return a session token; only its hash is saved */
@@ -61,16 +70,46 @@ public final class Accounts {
             LOG.log(System.Logger.Level.WARNING, "A sign-in failed");
             throw new IllegalArgumentException("The name or password is wrong.");
         }
+        LOG.log(System.Logger.Level.INFO, "{0} signed in", user.get().name());
+        return startSession(user.get());
+    }
+
+    /**
+     * Creates an account that a person makes for themselves. It can create stories, and sees only its own.
+     *
+     * @return a session token, because the person is signed in at once
+     */
+    public String signUp(String name, String password) {
+        signUpLimit.take("everyone");
+        requireGood(password);
+        ContentRules.checkInput(name == null ? "" : name);
+        User user = new User(UUID.randomUUID(), name, Role.CREATOR, Passwords.hash(password), false);
+        saveNew(user);
+        LOG.log(System.Logger.Level.INFO, "{0} created an account", user.name());
+        return startSession(user);
+    }
+
+    private String startSession(User user) {
         byte[] bytes = new byte[TOKEN_BYTES];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        repository.saveSession(hash(token), user.get().id(), clock.instant().plus(SESSION_LENGTH));
-        LOG.log(System.Logger.Level.INFO, "{0} signed in", user.get().name());
+        repository.saveSession(hash(token), user.id(), clock.instant().plus(IDLE_TIME));
         return token;
     }
 
     public Optional<User> findBySession(String token) {
         return token.isEmpty() ? Optional.empty() : repository.findBySession(hash(token), clock.instant());
+    }
+
+    /** Call this when the person does something. A session that already ended stays ended. */
+    public void keepAlive(String token) {
+        Instant now = clock.instant();
+        repository.extendSession(hash(token), now, now.plus(IDLE_TIME));
+    }
+
+    /** Called when the app starts, so that everyone signs in again after a restart. */
+    public void signEveryoneOut() {
+        repository.deleteAllSessions();
     }
 
     public void signOut(String token) {
@@ -96,7 +135,18 @@ public final class Accounts {
     /** The new person should replace this password after the first sign-in. */
     public void add(String name, Role role, String startingPassword) {
         requireGood(startingPassword);
-        User user = User.create(name, role, startingPassword);
+        saveNew(User.create(name, role, startingPassword));
+    }
+
+    /** For someone who forgot their password. They are signed out everywhere and should choose their own again. */
+    public void resetPassword(String name, String startingPassword) {
+        requireGood(startingPassword);
+        User user = require(name);
+        repository.save(new User(user.id(), user.name(), user.role(), Passwords.hash(startingPassword), true));
+        repository.deleteSessionsOf(user.id());
+    }
+
+    private void saveNew(User user) {
         if (repository.findByName(user.name()).isPresent()) {
             throw new IllegalArgumentException("There is already someone called " + user.name() + ".");
         }

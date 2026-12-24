@@ -32,7 +32,7 @@ class CreateStoriesTest {
 
         assertEquals(3, batch.stories().size());
         assertEquals("Sample: Watch the Ball", batch.stories().get(0).story().title());
-        assertEquals(List.of(batch), saved.findRecent(10));
+        assertEquals(List.of(batch), saved.findRecent(null, 10));
     }
 
     @Test
@@ -42,7 +42,7 @@ class CreateStoriesTest {
                 : "{\"stories\": [" + draft("one") + "," + draft("two") + "," + draft("three") + "]}";
 
         assertThrows(IllegalStateException.class, () -> createStories(badJudge).from(IDEA));
-        assertTrue(saved.findRecent(10).isEmpty());
+        assertTrue(saved.findRecent(null, 10).isEmpty());
     }
 
     private static String draft(String body) {

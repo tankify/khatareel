@@ -41,6 +41,7 @@
       <p id="film-ending"></p>
       <div class="actions">
         <button id="write-screenplay" type="button"></button>
+        <button id="write-all-screenplays" type="button" class="quiet" hidden></button>
         <span id="length"></span>
       </div>
     </div>
@@ -52,7 +53,6 @@
         <button id="draw-assets" type="button"></button>
         <button id="lock-assets" type="button"></button>
         <button id="to-frames" type="button"></button>
-        <button id="stop-assets" type="button" class="quiet">Stop</button>
       </div>
     </div>
     <div class="wrap picked-story" data-view="frames" hidden>
@@ -60,7 +60,7 @@
       <p id="frame-count"></p>
       <div class="actions">
         <button id="draw-frames" type="button"></button>
-        <button id="stop-frames" type="button" class="quiet">Stop</button>
+        <button id="draw-all-frames" type="button" class="quiet" hidden></button>
       </div>
     </div>
     <div class="wrap picked-story" data-view="voices" hidden>
@@ -68,7 +68,7 @@
       <p id="voice-count"></p>
       <div class="actions">
         <button id="record-voices" type="button"></button>
-        <button id="stop-voices" type="button" class="quiet">Stop</button>
+        <button id="record-all-voices" type="button" class="quiet" hidden></button>
       </div>
     </div>
     <div class="wrap picked-story" data-view="video" hidden>
@@ -76,6 +76,7 @@
       <p id="video-state"></p>
       <div class="actions">
         <button id="make-video" type="button"></button>
+        <button id="make-all-videos" type="button" class="quiet" hidden></button>
         <a id="download-video" class="button">Download</a>
       </div>
     </div>
@@ -87,7 +88,8 @@
       <h1>How KathaReel is running</h1>
       <p id="admin-state"></p>
       <div class="actions">
-        <button id="run-evals" type="button">Check the agents</button>
+        <button id="quick-evals" type="button">Quick check of the agents</button>
+        <button id="full-evals" type="button" class="quiet">Full check</button>
         <button id="refresh-admin" type="button" class="quiet">Refresh</button>
       </div>
     </div>
@@ -160,14 +162,19 @@
         <div class="table"><table id="alerts"></table></div>
       </section>
       <section class="scene">
+        <h2>Latest problems</h2>
+        <div class="table"><table id="problems"></table></div>
+      </section>
+      <section class="scene">
         <h2>Follow a trace</h2>
-        <p>Every error message and every job shows a trace ID. Paste one to see each step it took.</p>
+        <p>Every click gets a trace ID. It is in error messages and in the terminal. Paste one to see everything that click did.</p>
         <form id="trace-form" class="inline">
           <label class="hidden-label" for="trace-id">Trace ID</label>
           <input id="trace-id" maxlength="40" placeholder="Trace ID" required>
           <button type="submit">Show steps</button>
         </form>
         <div class="table"><table id="spans"></table></div>
+        <div class="table"><table id="trace-lines"></table></div>
       </section>
       <section class="scene">
         <h2>Speed since the start</h2>
@@ -175,6 +182,7 @@
       </section>
       <section class="scene">
         <h2>Quality of the agents</h2>
+        <p>The quick check tries 3 ideas and takes some minutes. The full check tries 12. Run one after changing a prompt.</p>
         <div class="table"><table id="evals"></table></div>
       </section>
       <section class="scene">
@@ -190,6 +198,7 @@
           <input name="password" type="password" minlength="8" placeholder="Starting password" autocomplete="new-password"
             aria-label="Starting password" required>
           <button type="submit">Add person</button>
+          <button type="submit" class="quiet" value="reset">Set new password</button>
         </form>
       </section>
     </div>

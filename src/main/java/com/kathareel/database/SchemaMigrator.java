@@ -28,7 +28,10 @@ public final class SchemaMigrator {
             "V7__create_videos.sql",
             "V8__create_accounts.sql",
             "V9__create_jobs.sql",
-            "V10__create_operations.sql");
+            "V10__create_operations.sql",
+            "V11__add_owners.sql",
+            "V12__create_log_lines.sql",
+            "V13__extend_eval_runs.sql");
     /** Any fixed number works. It stops two copies of the app from migrating at the same time. */
     private static final long LOCK_ID = 5_284_273L;
 

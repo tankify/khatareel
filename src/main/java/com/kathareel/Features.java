@@ -22,6 +22,8 @@ import com.kathareel.episode.application.WriteEpisodes;
 import com.kathareel.episode.domain.SeriesFormat;
 import com.kathareel.evaluation.EvalApi;
 import com.kathareel.evaluation.EvalRepository;
+import com.kathareel.evaluation.EvalSize;
+import com.kathareel.evaluation.ListeningTest;
 import com.kathareel.evaluation.RunEvals;
 import com.kathareel.frame.adapter.FrameApi;
 import com.kathareel.frame.adapter.PipelineEpisodeShots;
@@ -32,10 +34,12 @@ import com.kathareel.frame.application.FramePlanner;
 import com.kathareel.guard.GuardedTextModel;
 import com.kathareel.guard.Tripwire;
 import com.kathareel.job.JobApi;
+import com.kathareel.job.JobHandler;
 import com.kathareel.job.JobQueue;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.CircuitBreakers;
 import com.kathareel.modelgateway.application.JsonModel;
+import com.kathareel.modelgateway.application.Retry;
 import com.kathareel.monitor.MonitorApi;
 import com.kathareel.picture.adapter.ImageModelFactory;
 import com.kathareel.picture.adapter.PictureApi;
@@ -44,9 +48,11 @@ import com.kathareel.production.adapter.PipelineProductionLine;
 import com.kathareel.production.adapter.PipelineProductionLine.Repositories;
 import com.kathareel.production.adapter.PipelineProductionLine.UseCases;
 import com.kathareel.production.adapter.ProductionApi;
-import com.kathareel.production.application.MakeEpisode;
+import com.kathareel.production.application.MakeEpisodeStep;
 import com.kathareel.production.application.MakeSeries;
+import com.kathareel.production.application.MakeStepForAll;
 import com.kathareel.production.application.ProductionLine;
+import com.kathareel.production.application.Step;
 import com.kathareel.screenplay.adapter.EpisodeFeatureEpisodesToFilm;
 import com.kathareel.screenplay.adapter.PostgresScreenplayRepository;
 import com.kathareel.screenplay.adapter.ScreenplayApi;
@@ -82,6 +88,7 @@ import com.kathareel.web.WebFeature;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.List;
 
 /** The only place where agents, use cases and adapters are connected. Read it to see how the app fits together. */
@@ -91,8 +98,11 @@ final class Features {
     private static final String DEFAULT_ART_STYLE = "Colourful 2D cartoon for children, clean bold outlines, "
             + "flat colours with soft shading, warm light.";
     private static final String DEFAULT_STARTING_PASSWORD = "123456";
-    /** One, because a laptop draws one picture at a time. More make sense with online models. */
-    private static final String DEFAULT_WORKERS = "1";
+    /** So that voices or screenplays do not wait for a long row of pictures. Pictures still come one at a time. */
+    private static final String DEFAULT_WORKERS = "3";
+    /** Nobody waits for evals, so they are patient with a busy model. */
+    private static final int EVAL_ATTEMPTS = 3;
+    private static final Duration EVAL_WAIT = Duration.ofMinutes(1);
     private static final Duration KEEP_UNUSED_CLIPS = Duration.ofDays(30);
 
     private final Settings settings;
@@ -175,10 +185,10 @@ final class Features {
                 new Repositories(stories, episodes, screenplays, assets),
                 new UseCases(writeEpisodes, writeScreenplay, designAssets, changeAsset, drawFrames, recordVoices,
                         episodeCreator));
-        jobs = createJobs(database);
+        jobs = createJobs(database, textModel);
         accounts = new Accounts(database, InstantSource.system());
         accounts.createFirstUsers(settings.find("KATHAREEL_STARTING_PASSWORD").orElse(DEFAULT_STARTING_PASSWORD));
-        gate = new AccountGate(accounts, new Tripwire(InstantSource.system(), (person, event) ->
+        gate = new AccountGate(accounts, database, new Tripwire(InstantSource.system(), (person, event) ->
                 monitoring.alerts().raise("Guardrail stopped " + person, event)), InstantSource.system());
     }
 
@@ -188,6 +198,10 @@ final class Features {
 
     Gate gate() {
         return gate;
+    }
+
+    void signEveryoneOut() {
+        accounts.signEveryoneOut();
     }
 
     JobQueue jobs() {
@@ -208,15 +222,23 @@ final class Features {
                 new JobApi(jobs),
                 new AccountApi(accounts),
                 new EvalApi(jobs, evals),
-                new MonitorApi(monitoring.health(), monitoring.metrics(), monitoring.alerts(), monitoring.spans()));
+                new MonitorApi(monitoring.health(), monitoring.metrics(), monitoring.alerts(), monitoring.spans(),
+                        monitoring.logs()));
     }
 
-    private JobQueue createJobs(Database database) {
-        MakeEpisode makeEpisode = new MakeEpisode(productionLine);
-        RunEvals runEvals = new RunEvals(new RunEvals.Agents(settings.require("KATHAREEL_PROVIDER"),
-                storyWriter, storyJudge, episodeWriter, screenplayWriter), evals);
+    private JobQueue createJobs(Database database, JsonModel textModel) {
+        RunEvals.Agents agents = new RunEvals.Agents(settings.require("KATHAREEL_PROVIDER"), storyWriter, storyJudge,
+                episodeWriter, screenplayWriter, new ListeningTest(textModel));
         int workers = Integer.parseInt(settings.find("KATHAREEL_WORKERS").orElse(DEFAULT_WORKERS));
-        return new JobQueue(database, List.of(makeEpisode, new MakeSeries(productionLine, makeEpisode), runEvals),
-                workers, job -> monitoring.alerts().raise(job.title() + " failed", job.error()));
+        List<JobHandler> handlers = new ArrayList<>(List.of(new MakeSeries(productionLine)));
+        for (EvalSize size : EvalSize.values()) {
+            handlers.add(new RunEvals(size, agents, evals, new Retry(EVAL_ATTEMPTS, EVAL_WAIT)));
+        }
+        for (Step step : Step.values()) {
+            handlers.add(new MakeStepForAll(step, productionLine));
+            handlers.add(new MakeEpisodeStep(step, productionLine));
+        }
+        return new JobQueue(database, handlers, workers,
+                job -> monitoring.alerts().raise(job.title() + " failed", job.error()));
     }
 }

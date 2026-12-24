@@ -2,7 +2,7 @@
 
 Turns a one-line idea into a story, then episodes, then one video per episode.
 
-**Working today:** sign in, type an idea, compare three scored stories and pick one. KathaReel writes three episodes with scenes and shots, fixes the look of every character, place and prop, draws every shot, gives every character a voice, and makes one MP4 per episode. You can do it step by step, or click **Make all videos** once. Everything is saved, and long work goes on after a restart.
+**Working today:** sign in, type an idea, compare three scored stories and pick one. KathaReel writes three episodes with scenes and shots, fixes the look of every character, place and prop, draws every shot, gives every character a voice, and makes one MP4 per episode. You can do it step by step, do one step for all episodes together, or click **Make all videos** once. Long work runs in the background, so you can go on with something else. Everything is saved, and long work goes on after a restart.
 
 ## Run it
 
@@ -27,6 +27,8 @@ cp .env.example .env             # 2. create your settings (starts on canned sam
 ```
 
 Sign in as **Chirag** (creates and changes stories) or **Admin** (also sees the Operations page and manages people). Both start with the password `123456`; click your name at the top to choose your own.
+
+Anyone else clicks **Create an account**. Everyone sees only their own stories, pictures, voices and videos, also Admin.
 
 For real stories, open `.env`, set `KATHAREEL_PROVIDER` to `anthropic` or `gemini`, fill in that key, and run step 3 again. Press Ctrl+C to stop the app.
 
@@ -80,9 +82,32 @@ To check the whole flow without voices, set `KATHAREEL_VOICE_PROVIDER=sample` in
 | `/health/live`, `/health/ready` | For tools that check if the app is up; no sign-in needed |
 | `/metrics` (Admin) | The same numbers in the format Prometheus reads |
 
-When something fails, the message ends with a trace ID. Paste it under **Follow a trace** to see what happened.
+### Following a trace
 
-After changing a prompt or model, click **Check the agents** and compare the result with the last one. It asks the text model about 8 times.
+Every click gets a trace ID, and everything that click causes carries it: log lines, model calls, background jobs. To see one click from start to end:
+
+1. Copy the ID from an error message or from `[trace 3b90a9c2]` in the terminal.
+2. Sign in as Admin, open **Operations** and paste it under **Follow a trace**.
+
+You see each timed step, then each log line. The same in DBeaver:
+
+```sql
+SELECT logged_at, level, message FROM log_lines WHERE trace_id = '3b90a9c2' ORDER BY id;
+SELECT name, milliseconds, error FROM spans WHERE trace_id = '3b90a9c2' ORDER BY started_at;
+
+-- the latest problems
+SELECT logged_at, trace_id, message FROM log_lines WHERE level IN ('WARNING', 'SEVERE') ORDER BY id DESC LIMIT 20;
+```
+
+Log lines and steps are kept for 14 days.
+
+### Checking the quality of the agents
+
+Click **Quick check** (3 ideas) while you work on a prompt, and **Full check** (12 ideas) before you use it. Each idea goes through all writing agents, and then a **listening test**: a model hears only the spoken lines and must tell who the hero is, where it happens, what the hero wants, what happens and how it ends.
+
+The table shows what changed since the last run: prompts, scores, and checks that now pass or fail. If the line "The listening test rejects single sentences without a narrator" fails, the judge itself is too kind, and its other answers mean little.
+
+A quick check asks the text model about 25 times and a full check about 80 times or more, so mind the free limit of your key. Ideas that a busy model could not try are counted as skipped, not as failed. When a real story goes wrong, add its idea to `resources/evals/cases.json`.
 
 ## If something fails
 
@@ -96,8 +121,9 @@ After changing a prompt or model, click **Check the agents** and compare the res
 | `The image tool is not installed` | Follow "Real pictures" above |
 | `The tool uv ... is not installed` | Run the first command under "Real pictures" |
 | `The line could not be spoken` | The first time needs internet access. To go on without voices, set `KATHAREEL_VOICE_PROVIDER=sample` |
-| `Sign in first` after a restart | Your session ended after 7 days, or the password changed; sign in again |
-| Forgot a password | In DBeaver, delete every row of the table `users` and restart: Chirag and Admin come back with the starting password |
+| You are asked to sign in again | This happens after 1 hour without a click, key or scroll, after every restart, and when the password changes. Background jobs go on |
+| Forgot a password | Admin opens **Operations**, People, types the name and a new password, and clicks **Set new password** |
+| Admin forgot the password | Run this in DBeaver, then sign in as Admin with Chirag's password: `UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE name = 'Chirag') WHERE name = 'Admin';` |
 | `is resting for a minute` | A model or tool failed three times in a row; wait a minute |
 | `has no look yet` | The screenplay has a new name; click Find again under Characters and places |
 | `Cloudflare answered 401` or `403` | The account ID or token in `.env` is wrong |
@@ -133,6 +159,7 @@ resources/web            the web screen
 resources/db             the tables, one numbered file per change
 ```
 
+- [The project explained](docs/EXPLAIN_PROJECT.md): how it works, how it grew, and why. Start here if you are new
 - [Requirements](docs/REQUIREMENTS.md)
 - [Plan](docs/PLAN.md)
 - [Engineering rules](docs/ENGINEERING_RULES.md)

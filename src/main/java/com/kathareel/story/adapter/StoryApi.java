@@ -6,6 +6,8 @@ import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.StoryBatch;
+import com.kathareel.web.Role;
+import com.kathareel.web.Visitor;
 import com.kathareel.web.WebFeature;
 import com.kathareel.web.WebServer;
 import java.util.List;
@@ -28,17 +30,17 @@ public final class StoryApi implements WebFeature {
 
     @Override
     public void addTo(WebServer server) {
-        server.get("/api/stories/recent", this::recent);
-        server.post("/api/stories/create", CreateRequest.class, this::create);
+        server.getAs("/api/stories/recent", Role.VIEWER, this::recent);
+        server.postAs("/api/stories/create", Role.CREATOR, CreateRequest.class, this::create);
         server.post("/api/stories/select", SelectRequest.class, this::select);
     }
 
-    private List<BatchView> recent() {
-        return repository.findRecent(RECENT_LIMIT).stream().map(BatchView::of).toList();
+    private List<BatchView> recent(Visitor visitor) {
+        return repository.findRecent(visitor.id(), RECENT_LIMIT).stream().map(BatchView::of).toList();
     }
 
-    private BatchView create(CreateRequest request) {
-        return BatchView.of(createStories.from(Idea.of(request.idea())));
+    private BatchView create(Visitor visitor, CreateRequest request) {
+        return BatchView.of(createStories.from(Idea.by(visitor.id(), request.idea())));
     }
 
     private BatchView select(SelectRequest request) {

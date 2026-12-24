@@ -44,7 +44,7 @@ class AccountsTest {
             assertTrue(accounts.findBySession(signedOut).isEmpty());
 
             String old = accounts.signIn("Admin", "123456");
-            clock.advance(Accounts.SESSION_LENGTH.plusSeconds(1));
+            clock.advance(Accounts.IDLE_TIME.plusSeconds(1));
             assertTrue(accounts.findBySession(old).isEmpty());
 
             String other = accounts.signIn("Admin", "123456");
@@ -53,6 +53,59 @@ class AccountsTest {
             assertTrue(accounts.findBySession(other).isEmpty());
             User admin = accounts.findBySession(accounts.signIn("Admin", "a much better one")).orElseThrow();
             assertFalse(admin.startingPassword());
+        });
+    }
+
+    @Test
+    void peopleCreateTheirOwnAccountAndAnAdminCanHelpThemBackIn() {
+        TestDatabase.use(database -> {
+            Accounts accounts = new Accounts(database, clock);
+            accounts.createFirstUsers("123456");
+
+            User meera = accounts.findBySession(accounts.signUp("Meera", "my own password")).orElseThrow();
+            assertEquals(Role.CREATOR, meera.role());
+            assertFalse(meera.startingPassword());
+            assertThrows(IllegalArgumentException.class, () -> accounts.signUp("ADMIN", "my own password"));
+            assertThrows(IllegalArgumentException.class, () -> accounts.signUp("Kabir", "short"));
+
+            accounts.resetPassword("Meera", "a new start");
+            assertThrows(IllegalArgumentException.class, () -> accounts.signIn("Meera", "my own password"));
+            assertTrue(accounts.findBySession(accounts.signIn("Meera", "a new start")).orElseThrow()
+                    .startingPassword());
+        });
+    }
+
+    @Test
+    void onlyActivityKeepsASessionAlive() {
+        TestDatabase.use(database -> {
+            Accounts accounts = new Accounts(database, clock);
+            accounts.createFirstUsers("123456");
+            String token = accounts.signIn("Chirag", "123456");
+
+            for (int i = 0; i < 3; i++) {
+                clock.advance(Duration.ofMinutes(59));
+                assertTrue(accounts.findBySession(token).isPresent());
+                accounts.keepAlive(token);
+            }
+            clock.advance(Duration.ofMinutes(59));
+            assertTrue(accounts.findBySession(token).isPresent()); // looking alone does not extend it
+            clock.advance(Duration.ofMinutes(1));
+            assertTrue(accounts.findBySession(token).isEmpty());
+            accounts.keepAlive(token);
+            assertTrue(accounts.findBySession(token).isEmpty());
+        });
+    }
+
+    @Test
+    void aRestartSignsEveryoneOut() {
+        TestDatabase.use(database -> {
+            Accounts accounts = new Accounts(database, clock);
+            accounts.createFirstUsers("123456");
+            String token = accounts.signIn("Chirag", "123456");
+
+            accounts.signEveryoneOut();
+
+            assertTrue(accounts.findBySession(token).isEmpty());
         });
     }
 

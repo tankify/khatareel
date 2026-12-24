@@ -13,6 +13,6 @@ public interface StoryRepository {
 
     Optional<StoryBatch> find(UUID batchId);
 
-    /** The latest batches, newest first. */
-    List<StoryBatch> findRecent(int limit);
+    /** The latest batches of one person, newest first. */
+    List<StoryBatch> findRecent(UUID ownerId, int limit);
 }

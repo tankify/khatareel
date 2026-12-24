@@ -16,12 +16,15 @@ public final class MonitorApi implements WebFeature {
     private final Metrics metrics;
     private final Alerts alerts;
     private final SpanRepository spans;
+    private final LogRepository logs;
 
-    public MonitorApi(Health health, Metrics metrics, Alerts alerts, SpanRepository spans) {
+    public MonitorApi(Health health, Metrics metrics, Alerts alerts, SpanRepository spans,
+                      LogRepository logs) {
         this.health = health;
         this.metrics = metrics;
         this.alerts = alerts;
         this.spans = spans;
+        this.logs = logs;
     }
 
     @Override
@@ -29,9 +32,11 @@ public final class MonitorApi implements WebFeature {
         server.openGet("/health/live", () -> new Reply(200, Map.of("status", "UP")));
         server.openGet("/health/ready", this::ready);
         server.getAs("/api/monitor", Role.ADMIN, visitor -> new Overview(
-                health.checks(), metrics.summaries(), alerts.findRecent().stream().map(AlertView::of).toList()));
+                health.checks(), metrics.summaries(), alerts.findRecent().stream().map(AlertView::of).toList(),
+                logs.findProblems().stream().map(LogView::of).toList()));
         server.getByText("/api/monitor/trace", Role.ADMIN, "id",
-                traceId -> spans.findByTrace(traceId).stream().map(SpanView::of).toList());
+                traceId -> new TraceView(spans.findByTrace(traceId).stream().map(SpanView::of).toList(),
+                        logs.findByTrace(traceId).stream().map(LogView::of).toList()));
         server.getText("/metrics", Role.ADMIN, metrics::prometheus);
     }
 
@@ -41,7 +46,19 @@ public final class MonitorApi implements WebFeature {
         return new Reply(ready ? 200 : 503, Map.of("status", ready ? "UP" : "DOWN"));
     }
 
-    record Overview(List<Check> checks, List<Metrics.Summary> work, List<AlertView> alerts) {
+    record Overview(List<Check> checks, List<Metrics.Summary> work, List<AlertView> alerts,
+                    List<LogView> problems) {
+    }
+
+    record TraceView(List<SpanView> steps, List<LogView> lines) {
+    }
+
+    record LogView(String loggedAt, String level, String traceId, String source, String message, String error) {
+
+        static LogView of(LogLine line) {
+            return new LogView(line.loggedAt().toString(), line.level(), line.traceId(), line.source(),
+                    line.message(), line.error());
+        }
     }
 
     record AlertView(String subject, String message, String traceId, String createdAt) {

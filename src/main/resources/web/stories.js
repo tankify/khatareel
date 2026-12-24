@@ -1,12 +1,13 @@
 // Step 1: compare the stories and pick one.
-import { byId, fromTemplate } from './screen.js';
+import { byId, fromTemplate, keyed, updateRows } from './screen.js';
 
 const MARKS = [['Hook', 'hook'], ['Story arc', 'arc'], ['Fits the idea', 'ideaFit']];
 
-export function drawStories({ batch, recent, busy }, { pick, next, open }) {
-  byId('stories').replaceChildren(...(batch?.stories ?? []).map(story => storyCard(story, batch, busy, pick, next)));
+export function drawStories({ batch, recent }, busy, { pick, next, open }) {
+  const picking = busy.task('pick');
+  updateRows(byId('stories'), (batch?.stories ?? []).map(story => storyCard(story, batch, picking, pick, next)));
   byId('earlier').hidden = recent.length === 0;
-  byId('recent').replaceChildren(...recent.map(earlier => recentRow(earlier, batch, busy, open)));
+  updateRows(byId('recent'), recent.map(earlier => recentRow(earlier, batch, open)));
 }
 
 function storyCard(story, batch, busy, pick, next) {
@@ -27,7 +28,7 @@ function storyCard(story, batch, busy, pick, next) {
   button.disabled = busy;
   button.classList.toggle('quiet', !picked && Boolean(batch.selectedStoryId));
   button.addEventListener('click', () => (picked ? next() : pick(story)));
-  return card;
+  return keyed(card, story, batch.selectedStoryId, busy);
 }
 
 function markRow(label, mark) {
@@ -43,15 +44,14 @@ function markRow(label, mark) {
   return [name, bar, value];
 }
 
-function recentRow(earlier, batch, busy, open) {
+function recentRow(earlier, batch, open) {
   const picked = earlier.stories.find(story => story.id === earlier.selectedStoryId);
   const row = fromTemplate('recent-template', {
     '.idea': earlier.idea,
     '.state': picked ? `Picked: ${picked.title}` : 'Nothing picked yet',
   });
   const button = row.querySelector('button');
-  button.disabled = busy;
   button.setAttribute('aria-current', String(earlier.id === batch?.id));
   button.addEventListener('click', () => open(earlier));
-  return row;
+  return keyed(row, earlier, earlier.id === batch?.id);
 }

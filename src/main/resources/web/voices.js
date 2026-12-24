@@ -1,32 +1,23 @@
 // Step 6: one fixed voice per character, and every line spoken.
-import { byId, clock, episodeTabs, fromTemplate } from './screen.js';
+import { byId, clock, count, fromTemplate, keyed, showButton, showEpisodeTabs, updateRows } from './screen.js';
 
-/** Lines without a recording, or with one that no longer fits the words or the voice. */
-export const linesToRecord = voices => (voices?.lines ?? []).filter(line => !line.recording?.current);
-
-export function drawVoices({ episodes, episode, voices, busy, looping, readOnly }, actions) {
+export function drawVoices({ episodes, episode, voices, totals }, busy, readOnly, actions) {
   const lines = voices?.lines ?? [];
-  const waiting = linesToRecord(voices).length;
+  const waiting = lines.filter(line => !line.recording?.current).length;
   byId('voice-title').textContent = episode ? `${episode.number}. ${episode.title}` : '';
   byId('voice-count').textContent = lines.length
     ? `${lines.length - waiting} of ${lines.length} lines recorded`
-    : 'Nobody speaks in this episode yet.';
-  byId('voice-tabs').replaceChildren(...episodeTabs(episodes, episode, busy, actions.choose));
-  const all = byId('record-voices');
-  all.hidden = waiting === 0 || readOnly;
-  all.disabled = busy;
-  all.textContent = `Record ${waiting} ${waiting === 1 ? 'line' : 'lines'}`;
-  byId('stop-voices').hidden = !looping;
+    : voices ? 'Nobody speaks in this episode yet.' : 'Loading.';
+  showEpisodeTabs(byId('voice-tabs'), episodes, episode, actions.choose);
+  const working = busy.part('VOICES');
+  showButton('record-voices', waiting > 0 && !readOnly, working, `Record ${count(waiting, 'line')}`);
+  showButton('record-all-voices', Boolean(voices) && totals.linesToRecord > waiting && !readOnly, busy.all('VOICES'),
+    `Record all episodes, ${count(totals.linesToRecord, 'line')}`);
 
-  byId('roles').replaceChildren(...(voices?.roles ?? []).map(role => (
-    rolePicker(role, voices.voices, busy || readOnly, actions.changeVoice))));
-  keepPlaying(byId('lines'), lines.map(line => lineRow(line, busy, readOnly, actions.record)));
-}
-
-/** Redrawing while a line plays would cut it off, so rows that did not change stay in place. */
-function keepPlaying(list, rows) {
-  const old = new Map([...list.children].map(row => [row.dataset.key, row]));
-  list.replaceChildren(...rows.map(row => old.get(row.dataset.key) ?? row));
+  updateRows(byId('roles'), (voices?.roles ?? []).map(role => (
+    rolePicker(role, voices.voices, readOnly || busy.task('voice'), actions.changeVoice))));
+  updateRows(byId('lines'), lines.map(line => (
+    lineRow(line, working || busy.task(`line:${line.shotId}`), readOnly, actions.record))));
 }
 
 function rolePicker(role, voices, disabled, changeVoice) {
@@ -36,7 +27,7 @@ function rolePicker(role, voices, disabled, changeVoice) {
   select.value = role.voiceId;
   select.disabled = disabled;
   select.addEventListener('change', () => changeVoice(role.speaker, select.value));
-  return picker;
+  return keyed(picker, role, disabled);
 }
 
 function lineRow(line, busy, readOnly, record) {
@@ -46,7 +37,6 @@ function lineRow(line, busy, readOnly, record) {
     '.line': `${line.speaker}: “${line.text}”`,
     '.details': recording ? clock(recording.milliseconds) : 'Not recorded yet',
   });
-  row.dataset.key = JSON.stringify([line, busy, readOnly]);
   row.querySelector('.note').hidden = !recording || recording.current;
   const player = row.querySelector('audio');
   player.hidden = !recording;
@@ -56,5 +46,5 @@ function lineRow(line, busy, readOnly, record) {
   button.hidden = readOnly || Boolean(recording?.current);
   button.disabled = busy;
   button.addEventListener('click', () => record(line));
-  return row;
+  return keyed(row, line, busy, readOnly);
 }

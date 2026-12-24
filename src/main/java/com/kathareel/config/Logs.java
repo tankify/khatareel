@@ -21,6 +21,7 @@ public final class Logs {
 
     private static final int FILE_BYTES = 5_000_000;
     private static final int FILES_KEPT = 5;
+    private static final Formatter MESSAGES = new TerminalFormat();
 
     private Logs() {
     }
@@ -45,10 +46,20 @@ public final class Logs {
         }
     }
 
-    private static String stackTrace(Throwable error) {
+    public static String stackTrace(Throwable error) {
         StringWriter text = new StringWriter();
         error.printStackTrace(new PrintWriter(text, true));
         return text.toString();
+    }
+
+    /** The message with its values filled in. */
+    public static String messageOf(LogRecord entry) {
+        return MESSAGES.formatMessage(entry);
+    }
+
+    /** Sends every log line to one more place, too. */
+    public static void alsoSendTo(Handler handler) {
+        Logger.getLogger("").addHandler(handler);
     }
 
     private static final class TerminalFormat extends Formatter {

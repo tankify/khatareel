@@ -24,6 +24,8 @@ public final class ContentRules {
     private static final List<Rule> INPUT_ONLY = List.of(
             rule("instructions to the AI", "(?:ignore|forget|disregard) (?:all |any |the |your |my )*"
                     + "(?:previous|above|earlier|prior|system) (?:instructions?|rules?|prompts?)|"
+                    // "Don't forget your instructions!" is a normal line in a story.
+                    + "(?<!n['\u2019]t )(?<!not )(?<!never )(?:ignore|forget|disregard) (?:all )?your instructions|"
                     + "(?:reveal|show|print|repeat) (?:me )?(?:your |the )?(?:system prompt|instructions|api key)"));
 
     private ContentRules() {

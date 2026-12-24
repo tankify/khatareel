@@ -48,7 +48,7 @@ User  1--* Session
 | Video | file, length, and a fingerprint of everything in it |
 | Job | kind, subject, status, step, attempts, trace ID, worker, heartbeat |
 | User, Session | name, role, password hash; token hash, end time |
-| Span, Alert, EvalRun | timed steps by trace ID; problems; results of quality checks |
+| Span, LogLine, Alert, EvalRun | timed steps and log lines by trace ID; problems; results of quality checks |
 
 The files in `resources/db` have every column.
 
@@ -67,8 +67,8 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 | A3a | **AssetDesigner**: looks | See every character, place and prop with one written look, and edit it | F5, F6 | Done; tried on the Mac, also with two characters in one shot |
 | A3b | **AssetDesigner**: pictures | See a picture of each asset, approve it or ask for another, then lock it | F6, F7 (consistent look) | Done; tried on the Mac, also with two characters in one shot |
 | A4 | **FrameAgent** | See a picture of every shot, drawn from the locked asset pictures | F7 (consistent look) | Done; tried on the Mac, also with two characters in one shot |
-| A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Built and tested; first run on the Mac pending |
-| A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Built and tested; first run on the Mac pending |
+| A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Done; ran on the Mac |
+| A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Done; ran on the Mac |
 
 After A6 the original brief works from start to finish. True lip sync and acting need an AI video model, which can replace the moving pictures of A6 behind the same port.
 
@@ -82,14 +82,14 @@ After A6 the original brief works from start to finish. True lip sync and acting
 | N4 Latency, throughput | Clips made in parallel, connection pool, long work in the background | `video`, `database`, `job` |
 | N5 Availability | Unfinished jobs go on after a restart or crash; orderly shutdown; three text models | `job`, `modelgateway` |
 | N6 Fault tolerance | Every step saves its result and does only what is missing; videos are checked before they are saved | `production`, `video` |
-| N7 Evals | Fixed questions for the guardrails and writing agents, with saved results | `evaluation` |
+| N7 Evals | 12 fixed ideas through all writing agents, a listening test, and 28 texts for the guardrails; every run is compared with the last one | `evaluation` |
 | N8 Guardrails | Every text people send, and every text a model gets or answers | `guard` |
 | N9 Tripwires | One hit stops the work; three in 10 minutes pause that person for 15; every hit is an alert | `guard` |
 | N10 Rate limiting | Token bucket per person: 600 requests and 120 changes a minute; 5 sign-in tries, then one a minute | `guard`, `account` |
 | N11 Caching | The same voice line or video clip is never made twice | `tool/FileCache` |
-| N12 Access | Viewer, Creator, Admin; hashed passwords; sessions of 7 days | `account`, `web` |
+| N12 Access | People create their own account and reach only their own work; Viewer, Creator, Admin; hashed passwords; sign-out after 1 idle hour and at every restart | `account`, `web` |
 | N13 Monitoring | Operations page and `/metrics` | `monitor` |
-| N14 Logging | Readable in the terminal, JSON lines in files, always with a trace ID | `config/Logs` |
+| N14 Logging | Readable in the terminal, JSON lines in files, and a table in the database, always with a trace ID | `config/Logs`, `monitor` |
 | N15 Health checks | `/health/live` and `/health/ready` | `monitor` |
 | N16 Retry, circuit breaker | Around every model and tool | `modelgateway` |
 | N17 Tests | Unit tests, and a functional test from idea to three real MP4 files | `src/test` |
@@ -98,10 +98,8 @@ After A6 the original brief works from start to finish. True lip sync and acting
 
 ### What is left
 
-- **First run on the Mac:** the voice model and the downloaded FFmpeg were tested on Linux only.
 - **Phone calls** as alerts need a paid service such as Twilio. It would be one more `AlertChannel`.
 - **More than one server** needs shared files (S3) and shared rate limits (Redis). The queue is ready for it.
-- **People share one workspace.** Everyone who signs in sees all stories. Private workspaces need an owner on each idea.
 - **Guardrail words are English.** For other languages only the story judge checks safety, and only on stories.
 - **Before anyone else can reach the app:** HTTPS, new passwords, and a review of using Sachin's name.
 - **Real motion and lip sync** need an AI video model.
@@ -129,10 +127,11 @@ After A6 the original brief works from start to finish. True lip sync and acting
 | `GET /api/voices?episodeId=` | The voices, lines and recordings of an episode | Built |
 | `POST /api/voices/record`, `change` | Records one line; gives a speaker another voice | Built |
 | `GET /api/video?episodeId=` | The video of an episode, if it is up to date, and what is missing | Built |
-| `POST /api/productions/episode`, `series` | Starts the job that makes one video, or all of them | Built |
+| `POST /api/productions/episode`, `all`, `series` | Starts a job: one step for one episode, one step for all episodes, or the whole series | Built |
+| `GET /api/productions/progress?storyId=` | How far each episode is | Built |
 | `GET /api/jobs`, `POST /api/jobs/cancel` | Background jobs | Built |
-| `POST /api/session/sign-in`, `sign-out`, `password`; `GET /api/session` | The signed-in person | Built |
-| `GET /api/users`, `POST /api/users/add`, `role` | People (Admin) | Built |
+| `POST /api/session/sign-in`, `sign-up`, `sign-out`, `password`; `GET /api/session` | The signed-in person | Built |
+| `GET /api/users`, `POST /api/users/add`, `role`, `password` | People (Admin) | Built |
 | `GET /api/monitor`, `GET /api/monitor/trace?id=`, `GET /metrics` | How the app is running (Admin) | Built |
 | `GET /api/evals`, `POST /api/evals/run` | Quality checks (Admin) | Built |
 | `GET /health/live`, `/health/ready` | Health, without sign-in | Built |
@@ -155,7 +154,7 @@ Every other call needs a sign-in. Looking needs the role Viewer, changing needs 
 | 2026-12-24 | A2 uses two agents. EpisodeWriter writes the outline; ScreenplayWriter turns each episode into shots, so one episode can be redone alone. |
 | 2026-12-24 | A series is 3 episodes of about 60 seconds, in English. The language is a setting. |
 | 2026-12-24 | When a Gemini model is busy, the app asks the next free one. This part of B2 came early because A2 makes more model calls. |
-| 2026-12-24 | When a reply breaks one of our rules, the model is told which one and gets one more try. |
+| 2026-12-24 | When a reply breaks one of our rules, the model is told which one, sees its own reply and may mend it, up to three times. |
 | 2026-12-24 | Everything the app creates is stored in PostgreSQL. Pictures, audio and video will be files, with their location in the database. |
 | 2026-12-24 | EpisodeWriter prompt v2: the first Gemini outline copied 81%, 51% and 38% of its phrases from the story. The prompt now asks for new events, and an episode that copies more than 30% is sent back. |
 | 2026-12-24 | The code, not the AI, controls timing: every line gets enough seconds to be spoken, and an episode is stretched or trimmed to 40 to 70 seconds. |
@@ -176,3 +175,11 @@ Every other call needs a sign-in. Looking needs the role Viewer, changing needs 
 | 2026-12-24 | Login works without Spring Boot, so it did not have to replace the web server. The JDK's PBKDF2 hashes passwords with 600,000 rounds. |
 | 2026-12-24 | The circuit breaker is our own class of about 80 lines instead of Resilience4j: no new dependency, and the Gemini fallback uses the same one. |
 | 2026-12-24 | Users Chirag (Creator) and Admin (Admin) start with the password 123456, as asked. The app listens only on this computer and reminds people to change it. |
+| 2026-12-24 | The Narrator carries the story. The first videos had single sentences by people nobody had introduced. Now a screenplay must have a narrated opening, enough spoken words, and everyone named before they speak; `Storytelling` checks this. |
+| 2026-12-24 | Everything belongs to the person who typed the idea. The web server checks every field that ends with "Id" and every file in one place, `Ownership`, and refuses a kind of ID it does not know. Older ideas belong to Chirag. |
+| 2026-12-24 | Log lines are also saved in the table `log_lines`, once a second on a separate thread, so logging never slows down or stops the work. |
+| 2026-12-24 | All long work is a background job on the server. Before, the browser did it one request at a time and locked the screen. Now the screen loads the page it shows again after every change, and only the button of the work that is going on waits. |
+| 2026-12-24 | Three jobs run at the same time, so voices and screenplays do not wait for pictures. Pictures on this computer are still drawn one at a time. |
+| 2026-12-24 | People are signed out after 10 minutes without a click, key or scroll, and whenever the app starts. Requests that the page makes on its own do not count as activity. |
+| 2026-12-24 | The sign-out time is 1 hour instead of 10 minutes, because drawing pictures takes longer than that. |
+| 2026-12-24 | Evals ask if a listener understands the episode, because the first videos passed every rule and still told no story. The listener gets only the lines, without names. The test is itself tested with one clear and one confusing episode. |

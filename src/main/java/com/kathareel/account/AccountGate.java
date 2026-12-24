@@ -1,5 +1,6 @@
 package com.kathareel.account;
 
+import com.kathareel.database.Database;
 import com.kathareel.guard.ContentRules;
 import com.kathareel.guard.GuardrailException;
 import com.kathareel.guard.RateLimiter;
@@ -18,12 +19,14 @@ public final class AccountGate implements Gate {
     private static final int CHANGES_PER_MINUTE = 120;
 
     private final Accounts accounts;
+    private final Ownership ownership;
     private final Tripwire tripwire;
     private final RateLimiter allRequests;
     private final RateLimiter changes;
 
-    public AccountGate(Accounts accounts, Tripwire tripwire, InstantSource clock) {
+    public AccountGate(Accounts accounts, Database database, Tripwire tripwire, InstantSource clock) {
         this.accounts = accounts;
+        this.ownership = new Ownership(database);
         this.tripwire = tripwire;
         this.allRequests = new RateLimiter(REQUESTS_PER_MINUTE, Duration.ofMinutes(1), clock);
         this.changes = new RateLimiter(CHANGES_PER_MINUTE, Duration.ofMinutes(1), clock);
@@ -31,7 +34,7 @@ public final class AccountGate implements Gate {
 
     @Override
     public Optional<Visitor> visitor(String sessionToken) {
-        return accounts.findBySession(sessionToken).map(user -> new Visitor(user.name(), user.role()));
+        return accounts.findBySession(sessionToken).map(user -> new Visitor(user.id(), user.name(), user.role()));
     }
 
     @Override
@@ -51,5 +54,15 @@ public final class AccountGate implements Gate {
             tripwire.hit(visitor.name(), e.topic());
             throw e;
         }
+    }
+
+    @Override
+    public boolean owns(Visitor visitor, String field, String id) {
+        return ownership.owns(visitor.id(), field, id);
+    }
+
+    @Override
+    public boolean ownsFile(Visitor visitor, String name) {
+        return ownership.ownsFile(visitor.id(), name);
     }
 }

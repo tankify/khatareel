@@ -40,6 +40,11 @@ public final class PromptTemplate {
         }
     }
 
+    /** A short code that changes whenever the text of the prompt changes. */
+    public String fingerprint() {
+        return Integer.toHexString((instructions + input).hashCode());
+    }
+
     public Prompt fill(Map<String, String> values) {
         return new Prompt(name, replace(instructions, values), replace(input, values));
     }

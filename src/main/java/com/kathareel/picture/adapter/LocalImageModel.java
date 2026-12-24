@@ -34,13 +34,23 @@ final class LocalImageModel implements ImageModel {
 
     @Override
     public byte[] draw(ImagePrompt prompt) {
-        oneAtATime.lock();
+        waitForTurn();
         try {
             return drawInTemporaryFolder(prompt);
         } catch (IOException e) {
             throw new ModelException("The image tool could not run: " + e.getMessage(), false, e);
         } finally {
             oneAtATime.unlock();
+        }
+    }
+
+    /** Lets go when the app stops, so that a waiting job does not start a new picture then. */
+    private void waitForTurn() {
+        try {
+            oneAtATime.lockInterruptibly();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ModelException("Stopped while waiting to draw.", false, e);
         }
     }
 

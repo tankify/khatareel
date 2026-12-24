@@ -56,7 +56,8 @@ public record Screenplay(UUID episodeId, List<Scene> scenes) {
         return replaceShot(shot.withSeconds(shot.seconds() + change));
     }
 
-    private Stream<Shot> shots() {
+    /** All shots of the episode in order. */
+    public Stream<Shot> shots() {
         return scenes.stream().flatMap(scene -> scene.shots().stream());
     }
 }

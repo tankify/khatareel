@@ -65,8 +65,8 @@ class EpisodeWriterTest {
     }
 
     @Test
-    void failsClearlyWhenTheSecondTryIsAlsoWrong() {
-        assertThrows(ModelException.class, () -> writerReplying(TOO_FEW, TOO_FEW).write(STORY));
+    void failsClearlyWhenEveryTryIsWrong() {
+        assertThrows(ModelException.class, () -> writerReplying(TOO_FEW, TOO_FEW, TOO_FEW, TOO_FEW).write(STORY));
     }
 
     private EpisodeWriter writerReplying(String... replies) {

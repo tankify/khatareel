@@ -9,9 +9,11 @@ package com.kathareel.modelgateway.application;
  */
 public record Prompt(String name, String instructions, String input) {
 
-    public Prompt withCorrection(String problem) {
+    /** Shows the model its own reply, so that it mends that one instead of making new mistakes in a new one. */
+    public Prompt withCorrection(String lastReply, String problem) {
         return new Prompt(name,
-                instructions + "\n\nYour last reply was rejected: " + problem + "\nReply again and follow every rule.",
-                input);
+                instructions + "\n\nYour last reply is in <last_reply>. It was rejected: " + problem
+                        + "\nFix exactly these problems, keep everything else as it is, and send the whole JSON again.",
+                input + "\n\n<last_reply>\n" + lastReply + "\n</last_reply>");
     }
 }

@@ -75,9 +75,9 @@ public final class JobQueue {
         return job;
     }
 
-    /** Waiting and running jobs first, then the latest finished ones. */
-    public List<Job> findRecent() {
-        return repository.findRecent(RECENT_LIMIT);
+    /** The jobs of one person: waiting and running ones first, then the latest finished ones. */
+    public List<Job> findRecent(String createdBy) {
+        return repository.findRecent(createdBy, RECENT_LIMIT);
     }
 
     /** A running job stops before its next step. Everything it finished stays. */

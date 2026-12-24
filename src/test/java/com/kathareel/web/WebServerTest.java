@@ -78,23 +78,50 @@ class WebServerTest {
     }
 
     @Test
-    void sendsTheAskedPartOfAFile() {
-        withServer(server -> {
-            String chirag = server.signIn("Chirag", PASSWORD);
-            byte[] all = server.get("/file?name=x", chirag).body();
-            assertEquals(1000, all.length);
+    void sendsTheAskedPartOfAFile() throws IOException, InterruptedException {
+        byte[] all = new byte[1000];
+        for (int i = 0; i < all.length; i++) {
+            all[i] = (byte) i;
+        }
+        Path file = Files.write(Files.createTempFile("file", ".bin"), all);
+        WebServer server = new WebServer(0, Gate.open());
+        server.getFile("/file", "application/octet-stream", name -> file);
+        server.start();
+        try {
+            Client client = new Client(server.port());
+            assertArrayEquals(all, client.get("/file?name=x", "").body());
 
-            HttpResponse<byte[]> middle = server.getRange("/file?name=x", chirag, "bytes=100-199");
+            HttpResponse<byte[]> middle = client.getRange("/file?name=x", "", "bytes=100-199");
             assertEquals(206, middle.statusCode());
             assertEquals("bytes 100-199/1000", middle.headers().firstValue("Content-Range").orElseThrow());
             assertArrayEquals(Arrays.copyOfRange(all, 100, 200), middle.body());
 
             assertArrayEquals(Arrays.copyOfRange(all, 990, 1000),
-                    server.getRange("/file?name=x", chirag, "bytes=-10").body());
+                    client.getRange("/file?name=x", "", "bytes=-10").body());
             assertArrayEquals(Arrays.copyOfRange(all, 995, 1000),
-                    server.getRange("/file?name=x", chirag, "bytes=995-").body());
-            assertEquals(416, server.getRange("/file?name=x", chirag, "bytes=1000-").statusCode());
+                    client.getRange("/file?name=x", "", "bytes=995-").body());
+            assertEquals(416, client.getRange("/file?name=x", "", "bytes=1000-").statusCode());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    void aFileNeedsASignInAndAnOwner() {
+        withServer(server -> {
             assertEquals(401, server.get("/file?name=x", "").statusCode());
+            assertEquals(404, server.get("/file?name=x", server.signIn("Admin", PASSWORD)).statusCode());
+        });
+    }
+
+    @Test
+    void refusesAnIdThatNobodyChecks() {
+        withServer(server -> {
+            String chirag = server.signIn("Chirag", PASSWORD);
+
+            assertEquals(500, server.post("/api/change", chirag, "{\"deep\":{\"secretId\":\"x\"}}").statusCode());
+            assertEquals(404, server.post("/api/change", chirag,
+                    "{\"episodeId\":\"00000000-0000-0000-0000-000000000001\"}").statusCode());
         });
     }
 
@@ -118,18 +145,12 @@ class WebServerTest {
             accounts.createFirstUsers(PASSWORD);
             Tripwire tripwire = new Tripwire(InstantSource.system(), (person, event) -> { });
             try {
-                Path file = Files.createTempFile("file", ".bin");
-                byte[] content = new byte[1000];
-                for (int i = 0; i < content.length; i++) {
-                    content[i] = (byte) i;
-                }
-                Files.write(file, content);
-                WebServer server = new WebServer(0, new AccountGate(accounts, tripwire, InstantSource.system()));
+                WebServer server = new WebServer(0, new AccountGate(accounts, database, tripwire, InstantSource.system()));
                 new AccountApi(accounts).addTo(server);
                 server.openGet("/open", () -> new WebServer.Reply(200, "open"));
                 server.get("/api/anything", () -> "anything");
                 server.post("/api/change", Object.class, request -> "changed");
-                server.getFile("/file", "application/octet-stream", name -> file);
+                server.getFile("/file", "application/octet-stream", name -> Path.of(name));
                 server.start();
                 try {
                     check.run(new Client(server.port()));

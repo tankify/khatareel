@@ -7,7 +7,6 @@ import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.screenplay.domain.EpisodeToFilm;
 import com.kathareel.screenplay.domain.Screenplay;
-import com.kathareel.screenplay.domain.Shot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -17,9 +16,14 @@ class ScreenplayWriterTest {
 
     private static final EpisodeToFilm EPISODE = new EpisodeToFilm(
             UUID.randomUUID(), 2, "One Tip", "He tries and fails.", "Who is watching?", "1. The Bench\n2. One Tip");
+    private static final String OPENING = shot("Narrator",
+            "In a dusty park in Mumbai, Yuvraj practised every day, because he wanted to make the team.", 7);
+    private static final String LINE = shot("Yuvraj", "I missed again. What am I doing wrong?", 5);
+    private static final String ENDING = shot("Narrator",
+            "He did not know it yet, but the answer was standing right behind him.", 6);
     private static final String SILENT = shot("", "", 5);
 
-    private static final String GOOD = scenes(SILENT, SILENT + "," + SILENT);
+    private static final String GOOD = scenes(OPENING, LINE + "," + ENDING);
 
     private final List<Prompt> sent = new ArrayList<>();
 
@@ -36,9 +40,9 @@ class ScreenplayWriterTest {
     void givesALineTheTimeItNeeds() {
         String rushed = shot("Yuvraj", "one two three four five six seven eight nine ten", 1);
 
-        Shot spoken = writerReplying(scenes(rushed, SILENT + "," + SILENT)).write(EPISODE).scenes().get(0).shots().get(0);
+        Screenplay screenplay = writerReplying(scenes(OPENING, rushed + "," + ENDING)).write(EPISODE);
 
-        assertTrue(spoken.seconds() >= 4);
+        assertTrue(screenplay.scenes().get(1).shots().get(0).seconds() >= 4);
     }
 
     @Test
@@ -52,7 +56,7 @@ class ScreenplayWriterTest {
 
     @Test
     void asksAgainWhenAStrangerSpeaks() {
-        String stranger = scenes(shot("Meera", "Hello", 3), SILENT);
+        String stranger = scenes(shot("Meera", "Hello", 3), ENDING);
 
         writerReplying(stranger, GOOD).write(EPISODE);
 
@@ -61,10 +65,51 @@ class ScreenplayWriterTest {
 
     @Test
     void keepsNaturalLengthsWhenThereAreFewShots() {
-        Screenplay screenplay = writerReplying(scenes(SILENT, SILENT)).write(EPISODE);
+        Screenplay screenplay = writerReplying(GOOD).write(EPISODE);
 
-        assertEquals(10, screenplay.totalSeconds());
+        assertEquals(18, screenplay.totalSeconds());
         assertEquals(1, sent.size());
+    }
+
+    @Test
+    void showsTheModelItsOwnReplySoThatItCanMendIt() {
+        String stranger = scenes(shot("Meera", "Hello", 3), ENDING);
+
+        writerReplying(stranger, GOOD).write(EPISODE);
+
+        assertTrue(sent.get(1).input().contains(stranger));
+        assertTrue(sent.get(1).input().startsWith(sent.get(0).input()));
+    }
+
+    /** Small models sometimes leave a field empty. */
+    @Test
+    void fillsSmallGapsWithoutAskingAgain() {
+        String noSpeaker = OPENING.replace("\"speaker\": \"Narrator\"", "\"speaker\": \"\"");
+        String noAction = ENDING.replace("He waits", "");
+        String noLine = LINE.replace("I missed again. What am I doing wrong?", "");
+
+        var shots = writerReplying(scenes(noSpeaker, noLine + "," + LINE + "," + noAction)).write(EPISODE)
+                .shots().toList();
+
+        assertEquals(1, sent.size());
+        assertEquals("Narrator", shots.get(0).speaker());
+        assertEquals("", shots.get(1).speaker());
+        assertEquals("Yuvraj at this place: Nets", shots.get(3).action());
+    }
+
+    /** This is what the first real videos were like: strangers saying single sentences. */
+    @Test
+    void sendsBackAnEpisodeThatNobodyCanFollow() {
+        String fragments = scenes(shot("Yuvraj", "I failed again.", 3), SILENT + "," + SILENT + "," + SILENT);
+
+        writerReplying(fragments, GOOD).write(EPISODE);
+
+        String correction = sent.get(1).instructions();
+        assertTrue(correction.contains("Shot 1 must be a Narrator line"));
+        assertTrue(correction.contains("only 3 spoken words"));
+        assertTrue(correction.contains("3 shots have no line"));
+        assertTrue(correction.contains("The last shot needs a line"));
+        assertTrue(correction.contains("Yuvraj speaks in shot 1 before the Narrator has introduced them"));
     }
 
     private ScreenplayWriter writerReplying(String... replies) {

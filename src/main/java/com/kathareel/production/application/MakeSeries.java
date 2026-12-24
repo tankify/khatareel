@@ -2,7 +2,6 @@ package com.kathareel.production.application;
 
 import com.kathareel.job.JobHandler;
 import com.kathareel.production.application.ProductionLine.EpisodeRef;
-import com.kathareel.production.application.ProductionLine.Item;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,11 +14,11 @@ public final class MakeSeries implements JobHandler {
     public static final String KIND = "SERIES";
 
     private final ProductionLine line;
-    private final MakeEpisode makeEpisode;
+    private final EpisodeMaker maker;
 
-    public MakeSeries(ProductionLine line, MakeEpisode makeEpisode) {
+    public MakeSeries(ProductionLine line) {
         this.line = line;
-        this.makeEpisode = makeEpisode;
+        this.maker = new EpisodeMaker(line);
     }
 
     @Override
@@ -32,19 +31,14 @@ public final class MakeSeries implements JobHandler {
         progress.step("Writing the episodes");
         List<EpisodeRef> episodes = line.episodes(batchId);
         for (EpisodeRef episode : episodes) {
-            progress.step("Writing the screenplay of episode " + episode.number());
-            line.writeScreenplay(episode.id());
+            maker.run(Step.SCREENPLAYS, episode.id(), progress);
         }
 
         progress.step("Describing characters, places and props");
-        List<Item> looks = line.looksToFinish(line.pickedStory(batchId));
-        for (int i = 0; i < looks.size(); i++) {
-            progress.step("Drawing " + looks.get(i).name() + ", " + (i + 1) + " of " + looks.size());
-            line.finishLook(looks.get(i).id());
-        }
+        EpisodeMaker.each(line.looksToFinish(line.pickedStory(batchId)), "Drawing", progress, line::finishLook);
 
         for (EpisodeRef episode : episodes) {
-            makeEpisode.run(episode.id(), progress);
+            maker.run(Step.VIDEOS, episode.id(), progress);
         }
     }
 }

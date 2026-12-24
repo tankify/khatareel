@@ -69,6 +69,7 @@ class WholeSeriesTest {
             }
             assertOneVoicePerSpeaker(browser, episodes);
             assertOnlyTheChangedPartIsMadeAgain(browser, episodes.path(0).path("id").asText());
+            assertNobodyElseCanReach(browser, new Browser(server.port()), batchId, storyId);
         } finally {
             features.jobs().stop();
             server.stop();
@@ -99,6 +100,48 @@ class WholeSeriesTest {
         assertEquals(voices.size(), voices.values().stream().distinct().count());
     }
 
+    /** Another person signs up, knows every ID, and still gets nothing. */
+    private static void assertNobodyElseCanReach(Browser owner, Browser stranger, String batchId, String storyId)
+            throws IOException, InterruptedException {
+        stranger.signUp();
+        assertEquals(0, stranger.get("/api/stories/recent").size());
+        assertEquals(0, stranger.get("/api/jobs").size());
+
+        String episodeId = owner.get("/api/episodes?storyId=" + storyId).path("episodes").path(0).path("id").asText();
+        JsonNode asset = owner.get("/api/assets?storyId=" + storyId).path(0);
+        JsonNode frame = owner.get("/api/frames?episodeId=" + episodeId).path(0);
+        JsonNode line = owner.get("/api/voices?episodeId=" + episodeId).path("lines").path(0);
+        String jobId = owner.get("/api/jobs").path(0).path("id").asText();
+        List<String> pages = List.of(
+                "/api/episodes?storyId=" + storyId,
+                "/api/assets?storyId=" + storyId,
+                "/api/screenplay?episodeId=" + episodeId,
+                "/api/frames?episodeId=" + episodeId,
+                "/api/voices?episodeId=" + episodeId,
+                "/api/video?episodeId=" + episodeId,
+                "/api/pictures?name=" + asset.path("picture").asText(),
+                "/api/pictures?name=" + frame.path("picture").asText(),
+                "/api/sounds?name=" + line.path("recording").path("audio").asText(),
+                "/api/videos?name=" + owner.get("/api/video?episodeId=" + episodeId).path("file").asText());
+        for (String page : pages) {
+            owner.file(page);
+            assertEquals(404, stranger.statusOf(page), page);
+        }
+        Map<String, Map<String, Object>> changes = Map.of(
+                "/api/stories/select", Map.of("batchId", batchId, "storyId", storyId),
+                "/api/episodes/write", Map.of("batchId", batchId),
+                "/api/screenplay/write", Map.of("episodeId", episodeId),
+                "/api/assets/lock", Map.of("assetId", asset.path("id").asText()),
+                "/api/frames/draw", Map.of("episodeId", episodeId, "shotId", line.path("shotId").asText()),
+                "/api/productions/series", Map.of("batchId", batchId),
+                "/api/productions/episode",
+                        Map.of("episodeId", episodeId, "step", "VIDEOS"),
+                "/api/jobs/cancel", Map.of("jobId", jobId));
+        for (Map.Entry<String, Map<String, Object>> change : changes.entrySet()) {
+            assertEquals(404, stranger.statusOf(change.getKey(), change.getValue()), change.getKey());
+        }
+    }
+
     /** A new line in one shot makes its voice and the video out of date. Making the episode again repairs both. */
     private static void assertOnlyTheChangedPartIsMadeAgain(Browser browser, String episodeId)
             throws IOException, InterruptedException {
@@ -114,7 +157,8 @@ class WholeSeriesTest {
         assertFalse(outdated.path("current").asBoolean());
         assertTrue(outdated.path("missing").asText().contains("need a voice"));
 
-        browser.makeAndWait("/api/productions/episode", Map.of("episodeId", episodeId));
+        browser.makeAndWait("/api/productions/episode",
+                        Map.of("episodeId", episodeId, "step", "VIDEOS"));
         JsonNode repaired = browser.get("/api/video?episodeId=" + episodeId);
         assertTrue(repaired.path("current").asBoolean());
         assertFalse(repaired.path("file").asText().equals(oldFile));
@@ -155,6 +199,20 @@ class WholeSeriesTest {
             cookie = reply.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
         }
 
+        void signUp() throws IOException, InterruptedException {
+            HttpResponse<byte[]> reply = send(postRequest("/api/session/sign-up",
+                    Map.of("name", "Meera", "password", "my own password")));
+            cookie = reply.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+        }
+
+        int statusOf(String path) throws IOException, InterruptedException {
+            return reply(HttpRequest.newBuilder(URI.create(address + path))).statusCode();
+        }
+
+        int statusOf(String path, Map<String, Object> body) throws IOException, InterruptedException {
+            return reply(postRequest(path, body)).statusCode();
+        }
+
         JsonNode get(String path) throws IOException, InterruptedException {
             return json.readTree(file(path));
         }
@@ -190,10 +248,13 @@ class WholeSeriesTest {
         }
 
         private HttpResponse<byte[]> send(HttpRequest.Builder request) throws IOException, InterruptedException {
-            HttpResponse<byte[]> reply = http.send(request.header("Cookie", cookie).build(),
-                    HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> reply = reply(request);
             assertEquals(200, reply.statusCode(), new String(reply.body()));
             return reply;
+        }
+
+        private HttpResponse<byte[]> reply(HttpRequest.Builder request) throws IOException, InterruptedException {
+            return http.send(request.header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofByteArray());
         }
     }
 }

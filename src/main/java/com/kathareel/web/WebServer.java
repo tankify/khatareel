@@ -28,7 +28,8 @@ import java.util.function.Supplier;
 /**
  * A small web server built on the JDK, for running KathaReel on one computer.
  * It listens on localhost only, so other machines cannot reach it.
- * Every call to the API passes the {@link Gate}: sign-in, role, rate limit and guardrails.
+ * Every call to the API passes the {@link Gate}: sign-in, role, rate limit, guardrails, and whether
+ * the things a request names belong to the person who asks.
  */
 public final class WebServer {
 
@@ -99,8 +100,9 @@ public final class WebServer {
     /** Answers "path?parameter=value". */
     public void getByText(String path, Role needed, String parameter, Function<String, Object> action) {
         route(path, "GET", exchange -> {
-            admit(exchange, needed, false);
+            Visitor visitor = admit(exchange, needed, false);
             String value = readParameter(exchange, parameter);
+            requireOwn(visitor, parameter, value);
             sendJson(exchange, 200, Trace.span("GET " + path, () -> action.apply(value)));
         });
     }
@@ -115,8 +117,12 @@ public final class WebServer {
     /** Answers "path?name=value" with a file. */
     public void getFile(String path, String contentType, Function<String, Path> locate) {
         route(path, "GET", exchange -> {
-            admit(exchange, Role.VIEWER, false);
-            FileSender.send(exchange, locate.apply(readParameter(exchange, "name")), contentType);
+            Visitor visitor = admit(exchange, Role.VIEWER, false);
+            String name = readParameter(exchange, "name");
+            if (!gate.ownsFile(visitor, name)) {
+                throw notFound();
+            }
+            FileSender.send(exchange, locate.apply(name), contentType);
         });
     }
 
@@ -128,6 +134,7 @@ public final class WebServer {
         route(path, "POST", exchange -> {
             Visitor visitor = admit(exchange, needed, true);
             JsonNode body = readJson(exchange);
+            requireOwn(visitor, body);
             T request = json.treeToValue(body, requestType);
             sendJson(exchange, 200, Trace.span("POST " + path, () -> {
                 textsIn(body).forEach(text -> gate.requireAllowed(visitor, text));
@@ -162,6 +169,27 @@ public final class WebServer {
                     + visitor.name() + ", " + visitor.role() + ".");
         }
         return visitor;
+    }
+
+    /** Checks every field whose name ends with "Id", however deep it is in the request. */
+    private void requireOwn(Visitor visitor, JsonNode body) {
+        body.fields().forEachRemaining(field -> {
+            if (field.getValue().isTextual()) {
+                requireOwn(visitor, field.getKey(), field.getValue().asText());
+            }
+        });
+        body.forEach(child -> requireOwn(visitor, child));
+    }
+
+    private void requireOwn(Visitor visitor, String field, String value) {
+        if (field.endsWith("Id") && !gate.owns(visitor, field, value)) {
+            throw notFound();
+        }
+    }
+
+    /** The same answer for things that do not exist and things of other people, so that nobody can probe for them. */
+    private static WebException notFound() {
+        return new WebException(404, "This was not found among your stories.");
     }
 
     private void route(String path, String method, Handler handler) {
@@ -287,7 +315,7 @@ public final class WebServer {
     /** The cookie that keeps a person signed in. Scripts cannot read it, and other websites cannot send it. */
     public static final class Session {
 
-        private static final String RULES = "; Path=/; HttpOnly; SameSite=Strict; Max-Age=";
+        private static final String RULES = "; Path=/; HttpOnly; SameSite=Strict";
 
         private final HttpExchange exchange;
 
@@ -306,12 +334,13 @@ public final class WebServer {
                     .orElse("");
         }
 
-        public void start(String token, long seconds) {
-            exchange.getResponseHeaders().set("Set-Cookie", SESSION_COOKIE + "=" + token + RULES + seconds);
+        /** The browser forgets the cookie when it closes; the server can end the session earlier. */
+        public void start(String token) {
+            exchange.getResponseHeaders().set("Set-Cookie", SESSION_COOKIE + "=" + token + RULES);
         }
 
         public void end() {
-            start("", 0);
+            exchange.getResponseHeaders().set("Set-Cookie", SESSION_COOKIE + "=" + RULES + "; Max-Age=0");
         }
     }
 }

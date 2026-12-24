@@ -1,5 +1,7 @@
 package com.kathareel.job;
 
+import com.kathareel.web.Role;
+import com.kathareel.web.Visitor;
 import com.kathareel.web.WebFeature;
 import com.kathareel.web.WebServer;
 import java.util.List;
@@ -16,20 +18,20 @@ public final class JobApi implements WebFeature {
 
     @Override
     public void addTo(WebServer server) {
-        server.get("/api/jobs", this::recent);
-        server.post("/api/jobs/cancel", CancelRequest.class, this::cancel);
+        server.getAs("/api/jobs", Role.VIEWER, this::recent);
+        server.postAs("/api/jobs/cancel", Role.CREATOR, CancelRequest.class, this::cancel);
     }
 
-    private List<JobView> recent() {
-        return queue.findRecent().stream().map(JobView::of).toList();
+    private List<JobView> recent(Visitor visitor) {
+        return queue.findRecent(visitor.name()).stream().map(JobView::of).toList();
     }
 
-    private List<JobView> cancel(CancelRequest request) {
+    private List<JobView> cancel(Visitor visitor, CancelRequest request) {
         if (request.jobId() == null) {
             throw new IllegalArgumentException("The request needs a jobId.");
         }
         queue.cancel(request.jobId());
-        return recent();
+        return recent(visitor);
     }
 
     record CancelRequest(UUID jobId) {

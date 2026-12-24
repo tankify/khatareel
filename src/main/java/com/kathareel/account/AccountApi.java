@@ -22,12 +22,21 @@ public final class AccountApi implements WebFeature {
     @Override
     public void addTo(WebServer server) {
         server.postSession("/api/session/sign-in", SignInRequest.class, this::signIn);
-        server.postSession("/api/session/sign-out", SignOutRequest.class, (session, request) -> signOut(session));
+        server.postSession("/api/session/sign-up", SignInRequest.class, this::signUp);
+        server.postSession("/api/session/sign-out", EmptyRequest.class, (session, request) -> signOut(session));
+        server.postSession("/api/session/active", EmptyRequest.class, (session, request) -> {
+            accounts.keepAlive(session.token());
+            return DONE;
+        });
         server.getAs("/api/session", Role.VIEWER, this::me);
         server.postSecret("/api/session/password", Role.VIEWER, PasswordRequest.class, this::changePassword);
         server.getAs("/api/users", Role.ADMIN, visitor -> users());
         server.postSecret("/api/users/add", Role.ADMIN, AddRequest.class, (visitor, request) -> {
             accounts.add(request.name(), request.role(), request.password());
+            return users();
+        });
+        server.postSecret("/api/users/password", Role.ADMIN, AddRequest.class, (visitor, request) -> {
+            accounts.resetPassword(request.name(), request.password());
             return users();
         });
         server.postAs("/api/users/role", Role.ADMIN, RoleRequest.class, (visitor, request) -> {
@@ -37,7 +46,12 @@ public final class AccountApi implements WebFeature {
     }
 
     private Object signIn(Session session, SignInRequest request) {
-        session.start(accounts.signIn(request.name(), request.password()), Accounts.SESSION_LENGTH.toSeconds());
+        session.start(accounts.signIn(request.name(), request.password()));
+        return DONE;
+    }
+
+    private Object signUp(Session session, SignInRequest request) {
+        session.start(accounts.signUp(request.name(), request.password()));
         return DONE;
     }
 
@@ -63,7 +77,7 @@ public final class AccountApi implements WebFeature {
     record SignInRequest(String name, String password) {
     }
 
-    record SignOutRequest() {
+    record EmptyRequest() {
     }
 
     record PasswordRequest(String oldPassword, String newPassword) {

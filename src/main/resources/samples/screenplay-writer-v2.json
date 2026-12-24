@@ -1,0 +1,130 @@
+{
+  "scenes": [
+    {
+      "place": "Park bench",
+      "timeOfDay": "Evening",
+      "shots": [
+        {
+          "action": "Sample shot: Yuvraj sits on a green bench, turning a bat in his hands.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Narrator",
+          "line": "Every evening, Yuvraj sat on the same bench in the park, dreaming of making the school team.",
+          "emotion": "Restless",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: Yuvraj looks at the ground, his bat across his knees.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Narrator",
+          "line": "But tomorrow was the last trial, and today he had missed every single ball.",
+          "emotion": "Worried",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: his eyes go wide as he looks towards the nets.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Narrator",
+          "line": "Then he heard a clean, sharp crack from the nets, and he knew that sound.",
+          "emotion": "Amazed",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: a man in a green cap hits a ball while Yuvraj watches.",
+          "characters": [
+            "Yuvraj",
+            "The Batter"
+          ],
+          "speaker": "Narrator",
+          "line": "It was The Batter, the hero from the poster above his bed, practising all alone.",
+          "emotion": "Amazed",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: Yuvraj stands up, holding his bat to his chest.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Yuvraj",
+          "line": "If I don't ask him now, I never will.",
+          "emotion": "Hopeful",
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "place": "Practice nets",
+      "timeOfDay": "Evening",
+      "shots": [
+        {
+          "action": "Sample shot: Yuvraj holds out the ball at the edge of the net.",
+          "characters": [
+            "Yuvraj",
+            "The Batter"
+          ],
+          "speaker": "Yuvraj",
+          "line": "Sir, my trial is tomorrow. Could you give me just one tip?",
+          "emotion": "Shy",
+          "seconds": 5
+        },
+        {
+          "action": "Sample shot: The Batter smiles and takes the ball.",
+          "characters": [
+            "Yuvraj",
+            "The Batter"
+          ],
+          "speaker": "Narrator",
+          "line": "The Batter could have said no, but he remembered being that boy once.",
+          "emotion": "Warm",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: The Batter points to his own ear.",
+          "characters": [
+            "The Batter"
+          ],
+          "speaker": "The Batter",
+          "line": "Stop looking for the ball. First, learn to listen to it.",
+          "emotion": "Calm",
+          "seconds": 5
+        },
+        {
+          "action": "Sample shot: Yuvraj swings and misses. The stumps fall.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Narrator",
+          "line": "Yuvraj did not understand. He swung as hard as he could, and the stumps flew.",
+          "emotion": "Shocked",
+          "seconds": 6
+        },
+        {
+          "action": "Sample shot: The Batter holds out a blindfold.",
+          "characters": [
+            "Yuvraj",
+            "The Batter"
+          ],
+          "speaker": "The Batter",
+          "line": "Good. Now try it again, with this over your eyes.",
+          "emotion": "Playful",
+          "seconds": 5
+        },
+        {
+          "action": "Sample shot: Yuvraj stares at the blindfold in his hand.",
+          "characters": [
+            "Yuvraj"
+          ],
+          "speaker": "Narrator",
+          "line": "How could anyone hit a ball that he could not even see?",
+          "emotion": "Uneasy",
+          "seconds": 5
+        }
+      ]
+    }
+  ]
+}

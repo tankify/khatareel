@@ -1,28 +1,22 @@
 // Step 5: one picture for every shot.
-import { byId, episodeTabs, fromTemplate, showPicture } from './screen.js';
+import { byId, count, fromTemplate, keyed, showButton, showEpisodeTabs, showPicture, updateRows } from './screen.js';
 
 const shotsOf = screenplay => (screenplay?.scenes ?? []).flatMap(scene => scene.shots);
 
-/** Shots without a picture, or with one that no longer fits the shot or its assets. */
-export function shotsToDraw(screenplay, frames) {
-  return shotsOf(screenplay).filter(shot => !frames.find(frame => frame.shotId === shot.id)?.current);
-}
-
-export function drawFrames({ episodes, episode, screenplay, frames, busy, looping }, { choose, draw }) {
+export function drawFrames({ episodes, episode, screenplay, frames, totals }, busy, { choose, draw }) {
   const shots = shotsOf(screenplay);
-  const waiting = shotsToDraw(screenplay, frames).length;
+  const frameOf = shot => frames.find(frame => frame.shotId === shot.id);
+  const waiting = shots.filter(shot => !frameOf(shot)?.current).length;
   byId('frame-title').textContent = episode ? `${episode.number}. ${episode.title}` : '';
   byId('frame-count').textContent = shots.length
     ? `${shots.length - waiting} of ${shots.length} pictures ready`
-    : 'This episode has no screenplay yet.';
-  byId('frame-tabs').replaceChildren(...episodeTabs(episodes, episode, busy, choose));
-  const all = byId('draw-frames');
-  all.hidden = waiting === 0;
-  all.disabled = busy;
-  all.textContent = `Draw ${waiting} ${waiting === 1 ? 'picture' : 'pictures'}`;
-  byId('stop-frames').hidden = !looping;
-  byId('frames').replaceChildren(...shots.map(shot => (
-    frameCard(shot, frames.find(frame => frame.shotId === shot.id), busy, draw))));
+    : screenplay ? 'This episode has no screenplay yet.' : 'Loading.';
+  showEpisodeTabs(byId('frame-tabs'), episodes, episode, choose);
+  showButton('draw-frames', waiting > 0, busy.part('PICTURES'), `Draw ${count(waiting, 'picture')}`);
+  showButton('draw-all-frames', Boolean(screenplay) && totals.shotsToDraw > waiting, busy.all('PICTURES'),
+    `Draw all episodes, ${count(totals.shotsToDraw, 'picture')}`);
+  updateRows(byId('frames'), shots.map(shot => (
+    frameCard(shot, frameOf(shot), busy.part('PICTURES') || busy.task(`shot:${shot.id}`), draw))));
 }
 
 function frameCard(shot, frame, busy, draw) {
@@ -38,5 +32,5 @@ function frameCard(shot, frame, busy, draw) {
   button.textContent = frame ? 'Draw again' : 'Draw';
   button.disabled = busy;
   button.addEventListener('click', () => draw(shot));
-  return card;
+  return keyed(card, shot, frame, busy);
 }

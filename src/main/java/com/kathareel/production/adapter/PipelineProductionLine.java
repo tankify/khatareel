@@ -44,10 +44,49 @@ public final class PipelineProductionLine implements ProductionLine {
     }
 
     @Override
-    public void writeScreenplay(UUID episodeId) {
-        if (saved.screenplays().findByEpisode(episodeId).isEmpty()) {
-            work.writeScreenplay().forEpisode(episodeId);
+    public List<EpisodeRef> savedEpisodes(UUID storyId) {
+        return saved.episodes().findByStory(storyId).stream()
+                .flatMap(plan -> plan.episodes().stream())
+                .map(episode -> new EpisodeRef(episode.id(), episode.number()))
+                .toList();
+    }
+
+    @Override
+    public List<EpisodeProgress> progressOf(UUID storyId) {
+        return savedEpisodes(storyId).stream().map(episode -> progressOfEpisode(episode.id())).toList();
+    }
+
+    private EpisodeProgress progressOfEpisode(UUID episodeId) {
+        if (!hasScreenplay(episodeId)) {
+            return new EpisodeProgress(episodeId, 0, 0, 0, 0, false);
         }
+        int shots = (int) saved.screenplays().findByEpisode(episodeId).orElseThrow().shots().count();
+        var voices = work.recordVoices().ofEpisode(episodeId);
+        return new EpisodeProgress(episodeId, shots, shotsToDraw(episodeId).size(), voices.lines().size(),
+                voices.missing().size(), !needsVideo(episodeId));
+    }
+
+    @Override
+    public boolean hasScreenplay(UUID episodeId) {
+        return saved.screenplays().findByEpisode(episodeId).isPresent();
+    }
+
+    @Override
+    public void writeScreenplay(UUID episodeId) {
+        work.writeScreenplay().forEpisode(episodeId);
+    }
+
+    @Override
+    public List<Item> looksToDraw(UUID storyId) {
+        return saved.assets().findByStory(storyId).assets().stream()
+                .filter(asset -> asset.current().picture().isEmpty())
+                .map(asset -> new Item(asset.id(), asset.name()))
+                .toList();
+    }
+
+    @Override
+    public void drawLook(UUID assetId) {
+        work.changeAsset().draw(assetId);
     }
 
     @Override

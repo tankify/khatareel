@@ -14,7 +14,11 @@
     <form id="sign-in-form" class="episode">
       <label>Name <input name="name" autocomplete="username" maxlength="40" required autofocus></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <div class="actions"><button type="submit">Sign in</button></div>
+      <p id="rules" hidden>Use at least 8 characters for the password. Only you will see your stories.</p>
+      <div class="actions">
+        <button type="submit">Sign in</button>
+        <button id="switch" type="button" class="link">Create an account</button>
+      </div>
     </form>
     <p id="status" role="status"></p>
   </main>

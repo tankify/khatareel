@@ -42,7 +42,7 @@ class JobQueueTest {
             runUntil(queue, () -> statusOf(queue) == Status.DONE);
 
             assertEquals(List.of("click123"), traces);
-            assertEquals("half way", queue.findRecent().get(0).step());
+            assertEquals("half way", queue.findRecent("Chirag").get(0).step());
         });
     }
 
@@ -60,7 +60,7 @@ class JobQueueTest {
                 throw new ModelException("busy", true);
             });
             busy.add("TEST", SUBJECT, "Busy", "Chirag");
-            runUntil(busy, () -> busy.findRecent().get(0).step().contains("Trying again"));
+            runUntil(busy, () -> busy.findRecent("Chirag").get(0).step().contains("Trying again"));
             assertEquals(Status.WAITING, statusOf(busy));
             assertEquals(1, failures.size());
         });
@@ -156,7 +156,7 @@ class JobQueueTest {
     }
 
     private static Status statusOf(JobQueue queue) {
-        return queue.findRecent().get(0).status();
+        return queue.findRecent("Chirag").get(0).status();
     }
 
     private static void runUntil(JobQueue queue, BooleanSupplier finished) {

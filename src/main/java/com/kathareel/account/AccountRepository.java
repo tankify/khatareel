@@ -80,24 +80,48 @@ final class AccountRepository {
         });
     }
 
+    void extendSession(String tokenHash, Instant now, Instant expiresAt) {
+        database.inTransaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ?")) {
+                update.setObject(1, expiresAt.atOffset(ZoneOffset.UTC));
+                update.setString(2, tokenHash);
+                update.setObject(3, now.atOffset(ZoneOffset.UTC));
+                return update.executeUpdate();
+            }
+        });
+    }
+
+    void deleteAllSessions() {
+        database.inTransaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement("DELETE FROM sessions")) {
+                return delete.executeUpdate();
+            }
+        });
+    }
+
     void deleteSession(String tokenHash) {
-        delete("DELETE FROM sessions WHERE token_hash = ?", tokenHash);
+        change("DELETE FROM sessions WHERE token_hash = ?", tokenHash);
     }
 
     /** Signs a person out everywhere. */
     void deleteSessionsOf(UUID userId) {
-        delete("DELETE FROM sessions WHERE user_id = ?", userId);
+        change("DELETE FROM sessions WHERE user_id = ?", userId);
     }
 
     void deleteSessionsBefore(Instant now) {
-        delete("DELETE FROM sessions WHERE expires_at <= ?", now.atOffset(ZoneOffset.UTC));
+        change("DELETE FROM sessions WHERE expires_at <= ?", now.atOffset(ZoneOffset.UTC));
     }
 
-    private void delete(String sql, Object value) {
+    void giveIdeasWithoutOwnerTo(UUID userId) {
+        change("UPDATE ideas SET owner_id = ? WHERE owner_id IS NULL", userId);
+    }
+
+    private void change(String sql, Object value) {
         database.inTransaction(connection -> {
-            try (PreparedStatement delete = connection.prepareStatement(sql)) {
-                delete.setObject(1, value);
-                return delete.executeUpdate();
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setObject(1, value);
+                return statement.executeUpdate();
             }
         });
     }

@@ -47,7 +47,7 @@ header button.quiet { color: var(--on-stage); box-shadow: inset 0 0 0 1px #a97fa
 main { padding-block: 26px 70px; }
 .note { padding: 12px 16px; border-radius: 8px; background: var(--accent); color: var(--on-accent); }
 .note + .note, #jobs:not(:empty) { margin-top: 12px; }
-#status { min-height: 26px; margin-block: 12px; }
+#status { white-space: pre-line; min-height: 26px; margin-block: 12px; }
 #status.error { color: var(--error); font-weight: 600; }
 
 #stories, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 34px; }
@@ -128,9 +128,14 @@ td { overflow-wrap: anywhere; min-width: 90px; }
 
 .sign-in main { display: grid; gap: 18px; max-width: 440px; padding-top: 12vh; }
 
+.table ul { margin: 0; padding: 0; list-style: none; }
+.scene .table li { display: block; padding: 0; border: 0; }
+.scene .table li + li { margin-top: 6px; }
+.table pre { overflow-x: auto; font-size: 13px; }
+
 /* Viewers see everything but the buttons that change something. The server refuses these requests as well. */
-.read-only :is(#idea-form .actions, #write-episodes, #make-series, #write-screenplay, #find-assets, #draw-assets,
-  #lock-assets, #draw-frames, .pick, .edit, .shot + .quiet, article .row-actions) { display: none !important; }
+.read-only :is(#idea-form .actions, #write-episodes, #make-series, #write-screenplay, #write-all-screenplays, #find-assets, #draw-assets,
+  #lock-assets, #draw-frames, #draw-all-frames, .pick, .edit, .shot + .quiet, article .row-actions) { display: none !important; }
 
 @media (max-width: 600px) {
   #episodes li { grid-template-columns: minmax(0, 1fr); }

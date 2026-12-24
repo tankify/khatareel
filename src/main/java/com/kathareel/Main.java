@@ -25,7 +25,8 @@ public final class Main {
     private static final String DEFAULT_PORT = "8080";
     private static final Path DATA_FOLDER = Path.of("data");
     private static final List<String> SCRIPTS = List.of("app.js", "stories.js", "episodes.js", "screenplay.js",
-            "assets.js", "frames.js", "voices.js", "video.js", "jobs.js", "admin.js", "sign-in.js", "screen.js");
+            "assets.js", "frames.js", "voices.js", "video.js", "jobs.js", "activity.js", "admin.js", "sign-in.js",
+            "screen.js");
 
     private Main() {
     }
@@ -57,6 +58,7 @@ public final class Main {
             new StoryPrinter(System.out).print(features.createStories().from(Idea.of(idea)));
             return;
         }
+        features.signEveryoneOut();
         WebServer server = startWeb(settings, features);
         features.jobs().start();
         stopInOrder(server, features, monitoring, database);
@@ -92,7 +94,7 @@ public final class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.stop();
             features.jobs().stop();
-            monitoring.watchman().stop();
+            monitoring.stop();
             database.close();
         }, "shutdown"));
     }

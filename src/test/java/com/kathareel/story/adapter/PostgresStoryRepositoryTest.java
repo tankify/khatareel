@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.kathareel.account.Accounts;
 import com.kathareel.database.DatabaseException;
 import com.kathareel.database.SchemaMigrator;
 import com.kathareel.database.TestDatabase;
@@ -13,12 +14,15 @@ import com.kathareel.story.domain.Score;
 import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.Story;
 import com.kathareel.story.domain.StoryBatch;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 class PostgresStoryRepositoryTest {
+
+    private UUID owner;
 
     @Test
     void readsBackExactlyWhatWasSaved() {
@@ -39,7 +43,7 @@ class PostgresStoryRepositoryTest {
             StoryBatch picked = batch.select(batch.stories().get(1).story().id());
             repository.save(picked);
 
-            assertEquals(List.of(picked), repository.findRecent(10));
+            assertEquals(List.of(picked), repository.findRecent(owner, 10));
         });
     }
 
@@ -50,8 +54,17 @@ class PostgresStoryRepositoryTest {
             repository.save(batch("Second"));
             repository.save(batch("Third"));
 
-            List<String> ideas = repository.findRecent(2).stream().map(batch -> batch.idea().text()).toList();
+            List<String> ideas = repository.findRecent(owner, 2).stream().map(batch -> batch.idea().text()).toList();
             assertEquals(List.of("Third", "Second"), ideas);
+        });
+    }
+
+    @Test
+    void listsOnlyThePersonsOwnIdeas() {
+        withRepository(repository -> {
+            repository.save(batch("Mine"));
+
+            assertTrue(repository.findRecent(UUID.randomUUID(), 10).isEmpty());
         });
     }
 
@@ -62,19 +75,22 @@ class PostgresStoryRepositoryTest {
             StoryBatch broken = new StoryBatch(batch.id(), batch.idea(), batch.stories(), UUID.randomUUID());
 
             assertThrows(DatabaseException.class, () -> repository.save(broken));
-            assertTrue(repository.findRecent(10).isEmpty());
+            assertTrue(repository.findRecent(owner, 10).isEmpty());
         });
     }
 
-    private static void withRepository(Consumer<StoryRepository> check) {
+    private void withRepository(Consumer<StoryRepository> check) {
         TestDatabase.use(database -> {
             new SchemaMigrator(database).migrate(); // a second start of the app must change nothing
+            Accounts accounts = new Accounts(database, InstantSource.system());
+            accounts.createFirstUsers("123456");
+            owner = accounts.findAll().get(0).id();
             check.accept(new PostgresStoryRepository(database));
         });
     }
 
-    private static StoryBatch batch(String idea) {
-        Idea saved = Idea.of(idea);
+    private StoryBatch batch(String idea) {
+        Idea saved = Idea.by(owner, idea);
         return StoryBatch.rank(saved, List.of(story(saved, "One", 9), story(saved, "Two", 5)));
     }
 

@@ -15,7 +15,8 @@ class ContentRulesTest {
     @Test
     void allowsWordsThatOnlyLookLikeBlockedOnes() {
         for (String text : List.of("The heroine laughs", "A naked eye can see it", "Essex", "grapes", "Suitcase",
-                "He ignored his coach's instructions", "The bowler killed the ball's speed")) {
+                "He ignored his coach's instructions",
+                "Don't forget your instructions, said the coach", "Never forget your instructions", "The bowler killed the ball's speed")) {
             ContentRules.checkInput(text);
             ContentRules.checkOutput(text);
         }

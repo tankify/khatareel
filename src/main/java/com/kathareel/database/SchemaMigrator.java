@@ -18,7 +18,9 @@ import java.util.List;
 public final class SchemaMigrator {
 
     private static final System.Logger LOG = System.getLogger(SchemaMigrator.class.getName());
-    private static final List<String> MIGRATIONS = List.of("V1__create_story_tables.sql");
+    private static final List<String> MIGRATIONS = List.of(
+            "V1__create_story_tables.sql",
+            "V2__create_episodes.sql");
     /** Any fixed number works. It stops two copies of the app from migrating at the same time. */
     private static final long LOCK_ID = 5_284_273L;
 

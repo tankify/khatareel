@@ -3,11 +3,10 @@ package com.kathareel.story.adapter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.kathareel.database.Database;
 import com.kathareel.database.DatabaseException;
 import com.kathareel.database.SchemaMigrator;
+import com.kathareel.database.TestDatabase;
 import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.Score;
@@ -19,14 +18,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
-/**
- * Runs against a real PostgreSQL when KATHAREEL_TEST_DB_URL is set, and is skipped otherwise.
- * It works in its own temporary schema and removes it afterwards, so your saved stories are never touched.
- */
 class PostgresStoryRepositoryTest {
-
-    private static final String URL = System.getenv("KATHAREEL_TEST_DB_URL");
-    private static final String USER = System.getProperty("user.name");
 
     @Test
     void readsBackExactlyWhatWasSaved() {
@@ -75,25 +67,9 @@ class PostgresStoryRepositoryTest {
     }
 
     private static void withRepository(Consumer<StoryRepository> check) {
-        assumeTrue(URL != null, "KATHAREEL_TEST_DB_URL is not set");
-        String schema = "test_" + UUID.randomUUID().toString().replace("-", "");
-        Database admin = new Database(URL, USER, "");
-        execute(admin, "CREATE SCHEMA " + schema);
-        try {
-            Database database = new Database(URL + "?currentSchema=" + schema, USER, "");
-            new SchemaMigrator(database).migrate();
-            new SchemaMigrator(database).migrate();
+        TestDatabase.use(database -> {
+            new SchemaMigrator(database).migrate(); // a second start of the app must change nothing
             check.accept(new PostgresStoryRepository(database));
-        } finally {
-            execute(admin, "DROP SCHEMA " + schema + " CASCADE");
-        }
-    }
-
-    private static void execute(Database database, String sql) {
-        database.inTransaction(connection -> {
-            try (var statement = connection.createStatement()) {
-                return statement.execute(sql);
-            }
         });
     }
 

@@ -2,7 +2,7 @@
 
 Turns a one-line idea into a story, then episodes, then one video per episode.
 
-**Working today (step A1):** a web screen where you type an idea, compare three scored stories and pick one. Everything is saved in PostgreSQL.
+**Working today (steps A1 and A2a):** a web screen where you type an idea, compare three scored stories, pick one, and turn it into a three-episode outline you can edit. Everything is saved in PostgreSQL.
 
 ## Run it
 
@@ -45,7 +45,7 @@ In IntelliJ: open this folder, set the project SDK to 21, and run `Main`.
 | `Could not open the database` | Open Postgres.app and press Start |
 | `database "kathareel" does not exist` | Run `/Applications/Postgres.app/Contents/Versions/latest/bin/createdb kathareel` |
 | `answered 401` | The key in `.env` is wrong |
-| `answered 429` | You reached the provider's limit; wait, then try again |
+| `Every model is busy or out of quota` | All free Gemini models refused; wait a minute. If it lasts, the daily limit is probably used up |
 
 ## Find your way around
 
@@ -56,8 +56,9 @@ story/domain             Idea, Story, Score: plain rules
 story/application        StoryWriter, StoryJudge, CreateStories
 story/adapter            web calls, database code, terminal output
 database                 connection, transactions, table updates
+episode                  the same three layers, for the series outline
 modelgateway/application TextModel, the interface every provider implements
-modelgateway/adapter     Anthropic, Gemini, sample, retries
+modelgateway/adapter     Anthropic, Gemini, sample, retries, switching models
 resources/prompts        the prompts, one versioned file each
 resources/web            the web screen
 resources/db             the tables, one numbered file per change

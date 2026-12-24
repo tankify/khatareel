@@ -4,6 +4,14 @@ import com.kathareel.config.Settings;
 import com.kathareel.config.Trace;
 import com.kathareel.database.Database;
 import com.kathareel.database.SchemaMigrator;
+import com.kathareel.episode.adapter.EpisodeApi;
+import com.kathareel.episode.adapter.PostgresEpisodeRepository;
+import com.kathareel.episode.adapter.StoryFeaturePickedStories;
+import com.kathareel.episode.application.EditEpisode;
+import com.kathareel.episode.application.EpisodeRepository;
+import com.kathareel.episode.application.EpisodeWriter;
+import com.kathareel.episode.application.WriteEpisodes;
+import com.kathareel.episode.domain.SeriesFormat;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.story.adapter.PostgresStoryRepository;
@@ -15,10 +23,12 @@ import com.kathareel.story.application.StoryJudge;
 import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.application.StoryWriter;
 import com.kathareel.story.domain.Idea;
+import com.kathareel.web.WebFeature;
 import com.kathareel.web.WebServer;
 import java.io.IOException;
 import java.net.BindException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -28,6 +38,7 @@ import java.util.Map;
 public final class Main {
 
     private static final String DEFAULT_PORT = "8080";
+    private static final String DEFAULT_LANGUAGE = "English";
 
     private Main() {
     }
@@ -36,39 +47,53 @@ public final class Main {
         Trace.addToLogs();
         Trace.start();
         try {
-            Settings settings = Settings.load(Path.of(".env"));
-            Database database = Database.connect(settings);
-            new SchemaMigrator(database).migrate();
-            StoryRepository repository = new PostgresStoryRepository(database);
-            CreateStories createStories = createStories(settings, repository);
-
-            System.out.println("Model provider: " + settings.require("KATHAREEL_PROVIDER"));
-            if (args.length > 0) {
-                new StoryPrinter(System.out).print(createStories.from(Idea.of(String.join(" ", args))));
-                return;
-            }
-            startWeb(settings, new StoryApi(createStories, new SelectStory(repository), repository));
+            start(Settings.load(Path.of(".env")), String.join(" ", args));
         } catch (RuntimeException e) {
             System.err.println("Failed: " + e.getMessage() + " (trace " + Trace.current() + ")");
             System.exit(1);
         }
+    }
+
+    private static void start(Settings settings, String idea) throws InterruptedException {
+        System.out.println("Model provider: " + settings.require("KATHAREEL_PROVIDER"));
+        Database database = Database.connect(settings);
+        new SchemaMigrator(database).migrate();
+
+        JsonModel model = new JsonModel(TextModelFactory.create(settings));
+        StoryRepository stories = new PostgresStoryRepository(database);
+        CreateStories createStories = new CreateStories(new StoryWriter(model), new StoryJudge(model), stories);
+
+        if (!idea.isBlank()) {
+            new StoryPrinter(System.out).print(createStories.from(Idea.of(idea)));
+            return;
+        }
+        startWeb(settings, List.of(
+                new StoryApi(createStories, new SelectStory(stories), stories),
+                episodeApi(settings, database, model, stories)));
         Thread.currentThread().join();
     }
 
-    private static CreateStories createStories(Settings settings, StoryRepository repository) {
-        JsonModel model = new JsonModel(TextModelFactory.create(settings));
-        return new CreateStories(new StoryWriter(model), new StoryJudge(model), repository);
+    private static EpisodeApi episodeApi(
+            Settings settings, Database database, JsonModel model, StoryRepository stories) {
+        SeriesFormat format = SeriesFormat.shortSeries(
+                settings.find("KATHAREEL_LANGUAGE").orElse(DEFAULT_LANGUAGE));
+        EpisodeRepository episodes = new PostgresEpisodeRepository(database);
+        WriteEpisodes writeEpisodes = new WriteEpisodes(
+                new StoryFeaturePickedStories(stories), new EpisodeWriter(model, format), episodes);
+        return new EpisodeApi(writeEpisodes, new EditEpisode(episodes), episodes);
     }
 
-    private static void startWeb(Settings settings, StoryApi storyApi) {
+    private static void startWeb(Settings settings, List<WebFeature> features) {
         int port = Integer.parseInt(settings.find("KATHAREEL_PORT").orElse(DEFAULT_PORT));
         try {
             WebServer server = new WebServer(port);
             server.page("/", "index.html", "text/html");
             server.page("/app.css", "app.css", "text/css");
-            server.page("/app.js", "app.js", "text/javascript");
+            for (String script : List.of("app.js", "stories.js", "episodes.js", "screen.js")) {
+                server.page("/" + script, script, "text/javascript");
+            }
             server.get("/api/info", () -> Map.of("provider", settings.require("KATHAREEL_PROVIDER")));
-            storyApi.addTo(server);
+            features.forEach(feature -> feature.addTo(server));
             server.start();
             System.out.println("Open http://localhost:" + server.port() + "  (press Ctrl+C to stop)");
         } catch (BindException e) {

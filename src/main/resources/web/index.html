@@ -13,16 +13,23 @@
       <strong class="brand">KathaReel</strong>
       <span id="provider"></span>
     </div>
-    <form id="idea-form" class="wrap">
+    <form id="idea-form" class="wrap" data-view="stories">
       <h1><label for="idea">What is your story about?</label></h1>
       <textarea id="idea" rows="3" maxlength="500" required
         placeholder="One or two sentences are enough"></textarea>
       <div class="actions">
         <button id="write" type="submit">Write 3 stories</button>
         <button id="example" type="button" class="quiet">Use the Shivaji Park example</button>
-        <span id="count">0 / 500</span>
+        <span id="count"></span>
       </div>
     </form>
+    <div class="wrap picked-story" data-view="episodes" hidden>
+      <h1 id="picked-title"></h1>
+      <p id="picked-logline"></p>
+      <div class="actions">
+        <button id="write-episodes" type="button"></button>
+      </div>
+    </div>
   </header>
 
   <nav class="wrap" aria-label="Steps to a video">
@@ -31,14 +38,19 @@
 
   <main class="wrap">
     <p id="sample-note" class="note" hidden>
-      Sample mode: these stories are canned and ignore your idea. Set KATHAREEL_PROVIDER to gemini in .env, then restart.
+      Sample mode: new results are canned and ignore your idea. Set KATHAREEL_PROVIDER to gemini in .env, then restart.
     </p>
     <p id="status" role="status"></p>
-    <section id="stories" aria-label="Stories"></section>
-    <section id="earlier" hidden>
-      <h2>Earlier ideas</h2>
-      <ul id="recent"></ul>
-    </section>
+    <div data-view="stories">
+      <section id="stories" aria-label="Stories"></section>
+      <section id="earlier" hidden>
+        <h2>Earlier ideas</h2>
+        <ul id="recent"></ul>
+      </section>
+    </div>
+    <div data-view="episodes" hidden>
+      <ol id="episodes" aria-label="Episodes"></ol>
+    </div>
   </main>
 
   <template id="story-template">
@@ -54,6 +66,39 @@
       <button type="button" class="pick"></button>
     </article>
   </template>
-  <script src="/app.js"></script>
+
+  <template id="recent-template">
+    <li>
+      <button type="button"><span class="idea"></span><span class="state"></span></button>
+    </li>
+  </template>
+
+  <template id="episode-template">
+    <li>
+      <span class="number"></span>
+      <div class="episode">
+        <h3></h3>
+        <p class="summary"></p>
+        <p class="ending"></p>
+      </div>
+      <button type="button" class="quiet">Edit</button>
+    </li>
+  </template>
+
+  <template id="editor-template">
+    <li>
+      <span class="number"></span>
+      <form class="episode">
+        <label>Title <input name="title" maxlength="120"></label>
+        <label>What happens <textarea name="summary" rows="6"></textarea></label>
+        <label class="cliffhanger-field">Ends on <textarea name="cliffhanger" rows="2"></textarea></label>
+        <div class="actions">
+          <button type="submit">Save</button>
+          <button type="button" class="quiet cancel">Cancel</button>
+        </div>
+      </form>
+    </li>
+  </template>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

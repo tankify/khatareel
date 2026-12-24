@@ -27,11 +27,20 @@ class ArchitectureTest {
         assertNoImports("application", name -> name.contains(".adapter."));
     }
 
+    @Test
+    void episodesUseStoriesOnlyThroughTheirApplicationLayer() throws IOException {
+        for (String layer : List.of("domain", "application", "adapter")) {
+            assertNoImports("episode/" + layer, name ->
+                    name.startsWith("com.kathareel.story.") && !name.contains(".application."));
+            assertNoImports("story/" + layer, name -> name.startsWith("com.kathareel.episode."));
+        }
+    }
+
     private static void assertNoImports(String layer, Predicate<String> forbidden) throws IOException {
         List<Path> files;
         try (Stream<Path> all = Files.walk(SOURCE)) {
             files = all.filter(file -> file.toString().endsWith(".java"))
-                    .filter(file -> file.getParent().getFileName().toString().equals(layer))
+                    .filter(file -> file.getParent().endsWith(layer))
                     .toList();
         }
         assertFalse(files.isEmpty(), "No files found in layer " + layer);

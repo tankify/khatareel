@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -52,12 +53,26 @@ public final class WebServer {
         route(path, "GET", exchange -> sendJson(exchange, 200, action.get()));
     }
 
+    /** Answers "path?parameter=some-id". */
+    public void getById(String path, String parameter, Function<UUID, Object> action) {
+        route(path, "GET", exchange ->
+                sendJson(exchange, 200, action.apply(readId(exchange.getRequestURI().getQuery(), parameter))));
+    }
+
     public <T> void post(String path, Class<T> requestType, Function<T, Object> action) {
         route(path, "POST", exchange -> {
             requireJson(exchange);
             T request = json.readValue(exchange.getRequestBody(), requestType);
             sendJson(exchange, 200, action.apply(request));
         });
+    }
+
+    private static UUID readId(String query, String parameter) {
+        String prefix = parameter + "=";
+        if (query == null || !query.startsWith(prefix)) {
+            throw new IllegalArgumentException("The address needs ?" + prefix + "...");
+        }
+        return UUID.fromString(query.substring(prefix.length()));
     }
 
     private void route(String path, String method, HttpHandler handler) {

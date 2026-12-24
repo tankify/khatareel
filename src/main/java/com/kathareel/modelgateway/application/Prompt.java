@@ -8,4 +8,10 @@ package com.kathareel.modelgateway.application;
  * @param input        the creator's content the agent works on
  */
 public record Prompt(String name, String instructions, String input) {
+
+    public Prompt withCorrection(String problem) {
+        return new Prompt(name,
+                instructions + "\n\nYour last reply was rejected: " + problem + "\nReply again and follow every rule.",
+                input);
+    }
 }

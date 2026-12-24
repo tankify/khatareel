@@ -12,7 +12,9 @@ import java.util.Map;
 final class GeminiTextModel implements TextModel {
 
     static final URI DEFAULT_BASE = URI.create("https://generativelanguage.googleapis.com");
-    static final String DEFAULT_MODEL = "gemini-3.8-flash";
+    /** Models with a free tier, best first. See https://ai.google.dev/gemini-api/docs/pricing */
+    static final List<String> FREE_MODELS =
+            List.of("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite");
 
     private final JsonHttpClient http = new JsonHttpClient();
     private final URI base;

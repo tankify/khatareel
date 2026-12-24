@@ -2,6 +2,7 @@ package com.kathareel.story.domain;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -24,6 +25,13 @@ public record StoryBatch(UUID id, Idea idea, List<ScoredStory> stories, UUID sel
             throw new IllegalStateException("The judge marked every story as unsafe. Try a different idea.");
         }
         return new StoryBatch(UUID.randomUUID(), idea, ranked, null);
+    }
+
+    public Optional<Story> selectedStory() {
+        return stories.stream()
+                .map(ScoredStory::story)
+                .filter(story -> story.id().equals(selectedStoryId))
+                .findFirst();
     }
 
     public StoryBatch select(UUID storyId) {

@@ -6,12 +6,13 @@ import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.StoryBatch;
+import com.kathareel.web.WebFeature;
 import com.kathareel.web.WebServer;
 import java.util.List;
 import java.util.UUID;
 
 /** Offers the story use cases to the web screen. */
-public final class StoryApi {
+public final class StoryApi implements WebFeature {
 
     private static final int RECENT_LIMIT = 10;
 
@@ -25,6 +26,7 @@ public final class StoryApi {
         this.repository = repository;
     }
 
+    @Override
     public void addTo(WebServer server) {
         server.get("/api/stories/recent", this::recent);
         server.post("/api/stories/create", CreateRequest.class, this::create);

@@ -57,8 +57,9 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 | Step | We build | What you can do on the screen | Requirement | Status |
 |---|---|---|---|---|
 | A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Done; tried with Gemini |
-| DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Code done; first run on the Mac pending |
-| A2 | **EpisodeWriter** | See the picked story as episodes, scenes and shots, and edit them | F4 | Next |
+| DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Done; all 28 tests pass on the Mac |
+| A2a | **EpisodeWriter** | See the picked story as three episodes, edit them, or ask for a new outline | F4 | Code done; real-model check pending |
+| A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Next |
 | A3 | **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
 | A4 | **FrameAgent** | See a picture of every asset, and of every shot drawn from those assets | F7 (consistent look) | Not started |
 | A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
@@ -86,6 +87,9 @@ Four things do not wait for part B, because adding them later means rewriting co
 | `GET /api/stories/recent` | The ten latest ideas with their stories | Built |
 | `POST /api/stories/create` | Three scored stories for an idea | Built |
 | `POST /api/stories/select` | Saves the creator's pick | Built |
+| `GET /api/episodes?storyId=` | The outline of a story | Built |
+| `POST /api/episodes/write` | Writes a new outline for the picked story | Built |
+| `POST /api/episodes/edit` | Changes the text of one episode | Built |
 
 Each step adds its own calls. They answer directly for now; long ones become background jobs in B2.
 
@@ -102,3 +106,8 @@ Each step adds its own calls. They answer directly for now; long ones become bac
 | 2026-12-24 | The web screen uses the JDK's own web server, so it adds no dependency. Spring Boot replaces it in B4, when login needs it. |
 | 2026-12-24 | The database comes before A2, because episodes, scenes and shots link to each other. PostgreSQL through Postgres.app, viewed with DBeaver. |
 | 2026-12-24 | EpisodeWriter must expand the picked story: Gemini's first stories were each mostly one scene. |
+| 2026-12-24 | A2 uses two agents. EpisodeWriter writes the outline; ScreenplayWriter turns each episode into shots, so one episode can be redone alone. |
+| 2026-12-24 | A series is 3 episodes of about 60 seconds, in English. The language is a setting. |
+| 2026-12-24 | When a Gemini model is busy, the app asks the next free one. This part of B2 came early because A2 makes more model calls. |
+| 2026-12-24 | When a reply breaks one of our rules, the model is told which one and gets one more try. |
+| 2026-12-24 | Everything the app creates is stored in PostgreSQL. Pictures, audio and video will be files, with their location in the database. |

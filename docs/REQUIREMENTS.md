@@ -19,7 +19,7 @@ A content creation platform similar to InVideo: **one-line idea -> series of epi
 |---|---|---|
 | F2 | A video for each episode | A6 |
 | F3 | Idea to several stories, with a way to find the best | A1 |
-| F4 | Break the story into a series of episodes | A2 |
+| F4 | Break the story into a series of episodes | A2a, A2b |
 | F5 | Find the entities in the story (Yuvraj, Sachin, stadium, bat) | A3 |
 | F6 | Create the entities and store them in a database | DB, A3 |
 | F7 | Keep a character's acting, video and sound in sync | A4 to A6 |

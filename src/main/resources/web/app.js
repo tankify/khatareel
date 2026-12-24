@@ -1,159 +1,134 @@
+// Holds the state of the screen and connects the steps to the server.
+import { byId, call, createRunner, showStatus } from './screen.js';
+import { drawStories } from './stories.js';
+import { drawEpisodes } from './episodes.js';
+
 const EXAMPLE = 'A boy, Yuvraj, is sitting on a bench in Shivaji Park in Mumbai. He looks around and finds '
   + 'Sachin Tendulkar practising. He goes to him and asks for cricket tips.';
-const STEPS = ['Stories', 'Episodes', 'Characters and places', 'Pictures', 'Voice', 'Video'];
-const MARKS = [['Hook', 'hook'], ['Story arc', 'arc'], ['Fits the idea', 'ideaFit']];
+const LATER_STEPS = ['Characters and places', 'Pictures', 'Voice', 'Video'];
 
-const byId = id => document.getElementById(id);
+const state = {
+  view: 'stories',
+  batch: null, // the idea on screen, with its stories
+  recent: [], // earlier ideas
+  episodes: [], // the outline of the picked story
+  draft: null, // the episode being edited
+};
 const idea = byId('idea');
-const status = byId('status');
+const runner = createRunner(render);
 
-let batch = null;
-let recent = [];
-let busy = false;
-
-async function call(path, body) {
-  const options = body && {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
-  let response;
-  try {
-    response = await fetch(path, options);
-  } catch {
-    throw new Error('KathaReel is not running. Start it again in the terminal.');
-  }
-  const reply = await response.json();
-  if (!response.ok) {
-    throw new Error(`${reply.message} (trace ${reply.traceId})`);
-  }
-  return reply;
-}
-
-/** Runs one request at a time and shows what is happening. */
-async function run(message, action) {
-  if (busy) return;
-  busy = true;
-  const started = Date.now();
-  const tick = () => showStatus(`${message} ${Math.round((Date.now() - started) / 1000)} s`);
-  tick();
-  const timer = setInterval(tick, 1000);
-  render();
-  try {
-    await action();
-    showStatus('');
-  } catch (error) {
-    showStatus(error.message, true);
-  } finally {
-    clearInterval(timer);
-    busy = false;
-    render();
-  }
-}
-
-function showStatus(text, isError = false) {
-  status.textContent = text;
-  status.classList.toggle('error', isError);
-}
+const pickedStory = () => state.batch?.stories.find(story => story.id === state.batch.selectedStoryId);
 
 function render() {
+  const { busy } = runner;
   byId('write').disabled = busy;
-  byId('count').textContent = `${idea.value.length} / 500`;
-  renderSteps();
-  byId('stories').replaceChildren(...(batch ? batch.stories.map(storyCard) : []));
-  byId('earlier').hidden = recent.length === 0;
-  byId('recent').replaceChildren(...recent.map(recentRow));
-}
-
-async function loadRecent() {
-  recent = await call('/api/stories/recent');
-  render();
-}
-
-function recentRow(earlier) {
-  const picked = earlier.stories.find(story => story.id === earlier.selectedStoryId);
-  const text = document.createElement('span');
-  text.textContent = earlier.idea;
-  const state = document.createElement('span');
-  state.textContent = picked ? `Picked: ${picked.title}` : 'Nothing picked yet';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.disabled = busy;
-  button.setAttribute('aria-current', String(earlier.id === batch?.id));
-  button.append(text, state);
-  button.addEventListener('click', () => {
-    batch = earlier;
-    idea.value = earlier.idea;
-    showStatus('');
-    render();
-    byId('stories').scrollIntoView({ block: 'center' });
+  countLetters();
+  drawSteps();
+  for (const view of document.querySelectorAll('[data-view]')) {
+    view.hidden = view.dataset.view !== state.view;
+  }
+  drawStories({ ...state, busy }, { pick, next: showEpisodes, open });
+  drawEpisodes({ ...state, story: pickedStory(), busy }, {
+    edit: episode => { state.draft = { ...episode }; render(); },
+    cancel: () => { state.draft = null; render(); },
+    save: saveDraft,
   });
-  const row = document.createElement('li');
-  row.append(button);
-  return row;
 }
 
-function renderSteps() {
-  byId('steps').replaceChildren(...STEPS.map((name, index) => {
+function drawSteps() {
+  const steps = [
+    { name: 'Stories', view: 'stories', open: true, action: () => show('stories') },
+    { name: 'Episodes', view: 'episodes', open: Boolean(pickedStory()), action: showEpisodes },
+    ...LATER_STEPS.map(name => ({ name: `${name} (coming)`, open: false })),
+  ];
+  byId('steps').replaceChildren(...steps.map(step => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = step.name;
+    button.disabled = !step.open || runner.busy;
+    if (step.view === state.view) button.setAttribute('aria-current', 'step');
+    button.addEventListener('click', step.action);
     const item = document.createElement('li');
-    const isStories = index === 0;
-    const picked = Boolean(batch?.selectedStoryId);
-    item.dataset.state = isStories ? (picked ? 'done' : 'now') : 'later';
-    item.textContent = isStories ? (picked ? `${name}: picked` : name) : `${name} (coming)`;
+    item.append(button);
     return item;
   }));
 }
 
-function storyCard(story) {
-  const card = byId('story-template').content.cloneNode(true).firstElementChild;
-  const picked = story.id === batch.selectedStoryId;
-  const set = (selector, text) => { card.querySelector(selector).textContent = text; };
-  set('h2', story.title);
-  set('.average', story.average.toFixed(1));
-  set('.logline', story.logline);
-  set('.reason', `Judge: ${story.reason}`);
-  set('.body', story.body);
-  card.querySelector('.average').setAttribute('aria-label', `Score ${story.average.toFixed(1)} out of 10`);
-  card.querySelector('.marks').append(...MARKS.flatMap(([label, field]) => markRow(label, story[field])));
-  card.classList.toggle('picked', picked);
-
-  const button = card.querySelector('.pick');
-  button.textContent = picked ? 'Picked' : 'Pick this story';
-  button.disabled = picked || busy;
-  button.addEventListener('click', () => run('Saving your pick.', async () => {
-    batch = await call('/api/stories/select', { batchId: batch.id, storyId: story.id });
-    await loadRecent();
-  }));
-  return card;
+function countLetters() {
+  byId('count').textContent = `${idea.value.length} / 500`;
 }
 
-function markRow(label, mark) {
-  const name = document.createElement('dt');
-  name.textContent = label;
-  const bar = document.createElement('dd');
-  bar.className = 'bar';
-  const fill = document.createElement('span');
-  fill.style.width = `${mark * 10}%`;
-  bar.append(fill);
-  const value = document.createElement('dd');
-  value.textContent = mark;
-  return [name, bar, value];
+function show(view) {
+  state.view = view;
+  state.draft = null;
+  showStatus('');
+  render();
+  scrollTo(0, 0);
+}
+
+function open(batch) {
+  state.batch = batch;
+  state.episodes = [];
+  idea.value = batch.idea;
+  showStatus('');
+  render();
+  byId('stories').scrollIntoView({ block: 'start' });
+}
+
+async function loadRecent() {
+  state.recent = await call('/api/stories/recent');
+  render();
+}
+
+function pick(story) {
+  runner.run('Saving your pick.', async () => {
+    state.batch = await call('/api/stories/select', { batchId: state.batch.id, storyId: story.id });
+    state.episodes = [];
+    await loadRecent();
+  });
+}
+
+function showEpisodes() {
+  state.episodes = [];
+  show('episodes');
+  runner.run('Loading.', async () => {
+    const plan = await call(`/api/episodes?storyId=${pickedStory().id}`);
+    state.episodes = plan.episodes;
+  });
+}
+
+function saveDraft() {
+  const { id, title, summary, cliffhanger } = state.draft;
+  runner.run('Saving.', async () => {
+    const plan = await call('/api/episodes/edit',
+      { storyId: pickedStory().id, episodeId: id, title, summary, cliffhanger });
+    state.episodes = plan.episodes;
+    state.draft = null;
+  });
 }
 
 byId('idea-form').addEventListener('submit', event => {
   event.preventDefault();
-  batch = null;
-  run('Writing and scoring three stories. This can take a minute.', async () => {
-    batch = await call('/api/stories/create', { idea: idea.value });
+  state.batch = null;
+  runner.run('Writing and scoring three stories. This can take a minute.', async () => {
+    state.batch = await call('/api/stories/create', { idea: idea.value });
     await loadRecent();
   });
 });
 byId('example').addEventListener('click', () => {
   idea.value = EXAMPLE;
-  render();
+  countLetters();
   idea.focus();
 });
-idea.addEventListener('input', () => { byId('count').textContent = `${idea.value.length} / 500`; });
+idea.addEventListener('input', countLetters);
+byId('write-episodes').addEventListener('click', () => {
+  if (state.episodes.length && !confirm('This replaces the outline, including your edits. Continue?')) return;
+  state.draft = null;
+  runner.run('Writing the episodes. This can take a minute.', async () => {
+    const plan = await call('/api/episodes/write', { batchId: state.batch.id });
+    state.episodes = plan.episodes;
+  });
+});
 
 render();
 call('/api/info')

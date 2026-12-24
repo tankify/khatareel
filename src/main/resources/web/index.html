@@ -30,6 +30,14 @@
         <button id="write-episodes" type="button"></button>
       </div>
     </div>
+    <div class="wrap picked-story" data-view="screenplay" hidden>
+      <h1 id="film-title"></h1>
+      <p id="film-ending"></p>
+      <div class="actions">
+        <button id="write-screenplay" type="button"></button>
+        <span id="length"></span>
+      </div>
+    </div>
   </header>
 
   <nav class="wrap" aria-label="Steps to a video">
@@ -50,6 +58,10 @@
     </div>
     <div data-view="episodes" hidden>
       <ol id="episodes" aria-label="Episodes"></ol>
+    </div>
+    <div data-view="screenplay" hidden>
+      <div id="episode-tabs" class="actions"></div>
+      <div id="scenes"></div>
     </div>
   </main>
 
@@ -81,7 +93,45 @@
         <p class="summary"></p>
         <p class="ending"></p>
       </div>
+      <div class="row-actions">
+        <button type="button" class="film">Screenplay</button>
+        <button type="button" class="quiet edit">Edit</button>
+      </div>
+    </li>
+  </template>
+
+  <template id="scene-template">
+    <section class="scene">
+      <h2></h2>
+      <ol></ol>
+    </section>
+  </template>
+
+  <template id="shot-template">
+    <li>
+      <span class="seconds"></span>
+      <div class="shot">
+        <p class="action"></p>
+        <p class="line"></p>
+        <p class="details"></p>
+      </div>
       <button type="button" class="quiet">Edit</button>
+    </li>
+  </template>
+
+  <template id="shot-editor-template">
+    <li>
+      <form class="episode">
+        <label>What we see <textarea name="action" rows="3" required></textarea></label>
+        <label>Who speaks <select name="speaker"></select></label>
+        <label>Line <textarea name="line" rows="2"></textarea></label>
+        <label>Emotion <input name="emotion" maxlength="60"></label>
+        <label>Seconds <input name="seconds" type="number" min="2" max="8" required></label>
+        <div class="actions">
+          <button type="submit">Save</button>
+          <button type="button" class="quiet cancel">Cancel</button>
+        </div>
+      </form>
     </li>
   </template>
 

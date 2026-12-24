@@ -22,7 +22,7 @@ h2 { font-size: 23px; line-height: 1.2; }
 header { background: var(--stage); color: var(--on-stage); padding-bottom: 36px; }
 .top { display: flex; justify-content: space-between; align-items: center; padding-block: 18px 34px; }
 .brand { font-size: 20px; }
-#provider, #count { color: #e6d3e5; font-size: 14px; }
+#provider, #count, #length { color: #e6d3e5; font-size: 14px; }
 form { display: grid; gap: 18px; }
 #idea { width: 100%; padding: 16px; border: 0; border-radius: 8px; background: #ffffff; color: #22142f; font: inherit; font-size: 19px; resize: vertical; }
 #idea::placeholder { color: #75667c; }
@@ -78,10 +78,23 @@ article.picked { border-color: transparent; box-shadow: 0 0 0 3px var(--accent);
 .ending { font-weight: 600; }
 form.episode { grid-column: 2 / -1; }
 .episode label { display: grid; gap: 6px; font-weight: 600; }
-.episode input, .episode textarea { width: 100%; padding: 11px 13px; border: 1px solid var(--soft); border-radius: 8px; background: var(--page); color: var(--ink); font: inherit; font-weight: 400; resize: vertical; }
+.episode input, .episode textarea, .episode select { width: 100%; padding: 11px 13px; border: 1px solid var(--soft); border-radius: 8px; background: var(--page); color: var(--ink); font: inherit; font-weight: 400; resize: vertical; }
+
+.row-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+#episode-tabs [aria-current] { background: var(--ink); color: var(--page); }
+.scene { margin-top: 38px; }
+.scene ol { margin-top: 12px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.scene li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding-block: 18px; border-bottom: 1px solid var(--line); }
+.scene li > form.episode { grid-column: 2 / -1; }
+.seconds { font-size: 23px; font-weight: 700; line-height: 1.2; }
+.shot { display: grid; gap: 6px; max-width: 72ch; }
+.line { font-weight: 600; }
+.details { color: var(--soft); font-size: 15px; }
 
 @media (max-width: 600px) {
   #episodes li { grid-template-columns: minmax(0, 1fr); }
-  #episodes li > button { justify-self: start; }
+  .scene li { grid-template-columns: 48px minmax(0, 1fr); }
+  .scene li > button { grid-column: 2; justify-self: start; }
   form.episode { grid-column: 1; }
 }

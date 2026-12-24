@@ -2,7 +2,7 @@
 
 Turns a one-line idea into a story, then episodes, then one video per episode.
 
-**Working today (steps A1 and A2a):** a web screen where you type an idea, compare three scored stories, pick one, and turn it into a three-episode outline you can edit. Everything is saved in PostgreSQL.
+**Working today (steps A1 and A2):** a web screen where you type an idea, compare three scored stories, pick one, and turn it into three episodes, and write each episode's scenes and shots. Everything is saved in PostgreSQL.
 
 ## Run it
 
@@ -57,6 +57,7 @@ story/application        StoryWriter, StoryJudge, CreateStories
 story/adapter            web calls, database code, terminal output
 database                 connection, transactions, table updates
 episode                  the same three layers, for the series outline
+screenplay               the same three layers, for scenes and shots
 modelgateway/application TextModel, the interface every provider implements
 modelgateway/adapter     Anthropic, Gemini, sample, retries, switching models
 resources/prompts        the prompts, one versioned file each

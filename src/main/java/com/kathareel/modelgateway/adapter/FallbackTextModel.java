@@ -24,6 +24,8 @@ final class FallbackTextModel implements TextModel {
         ModelException lastFailure = null;
         for (NamedModel candidate : models) {
             try {
+                LOG.log(System.Logger.Level.INFO, "Asking {0} for {1}. This can take a minute or two.",
+                        candidate.name(), prompt.name());
                 String reply = candidate.model().complete(prompt);
                 LOG.log(System.Logger.Level.INFO, "{0} answered by {1}", prompt.name(), candidate.name());
                 return reply;

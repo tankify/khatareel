@@ -14,6 +14,13 @@ import com.kathareel.episode.application.WriteEpisodes;
 import com.kathareel.episode.domain.SeriesFormat;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
+import com.kathareel.screenplay.adapter.EpisodeFeatureEpisodesToFilm;
+import com.kathareel.screenplay.adapter.PostgresScreenplayRepository;
+import com.kathareel.screenplay.adapter.ScreenplayApi;
+import com.kathareel.screenplay.application.EditShot;
+import com.kathareel.screenplay.application.ScreenplayRepository;
+import com.kathareel.screenplay.application.ScreenplayWriter;
+import com.kathareel.screenplay.application.WriteScreenplay;
 import com.kathareel.story.adapter.PostgresStoryRepository;
 import com.kathareel.story.adapter.StoryApi;
 import com.kathareel.story.adapter.StoryPrinter;
@@ -67,20 +74,30 @@ public final class Main {
             new StoryPrinter(System.out).print(createStories.from(Idea.of(idea)));
             return;
         }
+        SeriesFormat format = SeriesFormat.shortSeries(
+                settings.find("KATHAREEL_LANGUAGE").orElse(DEFAULT_LANGUAGE));
+        EpisodeRepository episodes = new PostgresEpisodeRepository(database);
         startWeb(settings, List.of(
                 new StoryApi(createStories, new SelectStory(stories), stories),
-                episodeApi(settings, database, model, stories)));
+                episodeApi(model, format, stories, episodes),
+                screenplayApi(model, format, episodes, new PostgresScreenplayRepository(database))));
         Thread.currentThread().join();
     }
 
     private static EpisodeApi episodeApi(
-            Settings settings, Database database, JsonModel model, StoryRepository stories) {
-        SeriesFormat format = SeriesFormat.shortSeries(
-                settings.find("KATHAREEL_LANGUAGE").orElse(DEFAULT_LANGUAGE));
-        EpisodeRepository episodes = new PostgresEpisodeRepository(database);
+            JsonModel model, SeriesFormat format, StoryRepository stories, EpisodeRepository episodes) {
         WriteEpisodes writeEpisodes = new WriteEpisodes(
                 new StoryFeaturePickedStories(stories), new EpisodeWriter(model, format), episodes);
         return new EpisodeApi(writeEpisodes, new EditEpisode(episodes), episodes);
+    }
+
+    private static ScreenplayApi screenplayApi(
+            JsonModel model, SeriesFormat format, EpisodeRepository episodes, ScreenplayRepository screenplays) {
+        WriteScreenplay writeScreenplay = new WriteScreenplay(
+                new EpisodeFeatureEpisodesToFilm(episodes),
+                new ScreenplayWriter(model, format.secondsPerEpisode(), format.language()),
+                screenplays);
+        return new ScreenplayApi(writeScreenplay, new EditShot(screenplays), screenplays);
     }
 
     private static void startWeb(Settings settings, List<WebFeature> features) {
@@ -89,7 +106,7 @@ public final class Main {
             WebServer server = new WebServer(port);
             server.page("/", "index.html", "text/html");
             server.page("/app.css", "app.css", "text/css");
-            for (String script : List.of("app.js", "stories.js", "episodes.js", "screen.js")) {
+            for (String script : List.of("app.js", "stories.js", "episodes.js", "screenplay.js", "screen.js")) {
                 server.page("/" + script, script, "text/javascript");
             }
             server.get("/api/info", () -> Map.of("provider", settings.require("KATHAREEL_PROVIDER")));

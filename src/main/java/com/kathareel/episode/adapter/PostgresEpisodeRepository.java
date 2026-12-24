@@ -33,12 +33,21 @@ public final class PostgresEpisodeRepository implements EpisodeRepository {
 
     @Override
     public Optional<EpisodePlan> findByStory(UUID storyId) {
+        return findPlan("story_id = ?", storyId);
+    }
+
+    @Override
+    public Optional<EpisodePlan> findByEpisode(UUID episodeId) {
+        return findPlan("story_id = (SELECT story_id FROM episodes WHERE id = ?)", episodeId);
+    }
+
+    private Optional<EpisodePlan> findPlan(String condition, UUID id) {
         return database.inTransaction(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT id, number, title, summary, cliffhanger FROM episodes WHERE story_id = ? ORDER BY number")) {
-                query.setObject(1, storyId);
-                List<Episode> episodes = readEpisodes(query);
-                return episodes.isEmpty() ? Optional.empty() : Optional.of(new EpisodePlan(storyId, episodes));
+                    "SELECT story_id, id, number, title, summary, cliffhanger FROM episodes WHERE "
+                            + condition + " ORDER BY number")) {
+                query.setObject(1, id);
+                return readPlan(query);
             }
         });
     }
@@ -75,14 +84,16 @@ public final class PostgresEpisodeRepository implements EpisodeRepository {
         }
     }
 
-    private static List<Episode> readEpisodes(PreparedStatement query) throws SQLException {
+    private static Optional<EpisodePlan> readPlan(PreparedStatement query) throws SQLException {
+        UUID storyId = null;
         List<Episode> episodes = new ArrayList<>();
         try (ResultSet row = query.executeQuery()) {
             while (row.next()) {
+                storyId = row.getObject("story_id", UUID.class);
                 episodes.add(new Episode(row.getObject("id", UUID.class), row.getInt("number"),
                         row.getString("title"), row.getString("summary"), row.getString("cliffhanger")));
             }
         }
-        return episodes;
+        return episodes.isEmpty() ? Optional.empty() : Optional.of(new EpisodePlan(storyId, episodes));
     }
 }

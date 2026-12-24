@@ -16,14 +16,17 @@ export function drawEpisodes({ story, episodes, draft, busy }, actions) {
   }));
 }
 
-function episodeRow(episode, last, busy, { edit }) {
+function episodeRow(episode, last, busy, { edit, film }) {
   const row = fromTemplate('episode-template', {
     '.number': episode.number,
     h3: episode.title,
     '.summary': episode.summary,
     '.ending': last ? 'The story ends here.' : `Ends on: ${episode.cliffhanger}`,
   });
-  const button = row.querySelector('button');
+  const filmButton = row.querySelector('.film');
+  filmButton.disabled = busy;
+  filmButton.addEventListener('click', () => film(episode));
+  const button = row.querySelector('.edit');
   button.disabled = busy;
   button.setAttribute('aria-label', `Edit episode ${episode.number}`);
   button.addEventListener('click', () => edit(episode));

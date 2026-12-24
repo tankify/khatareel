@@ -11,4 +11,7 @@ public interface EpisodeRepository {
     void save(EpisodePlan plan);
 
     Optional<EpisodePlan> findByStory(UUID storyId);
+
+    /** The whole outline that this episode belongs to. */
+    Optional<EpisodePlan> findByEpisode(UUID episodeId);
 }

@@ -58,8 +58,8 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 |---|---|---|---|---|
 | A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Done; tried with Gemini |
 | DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Done; all 28 tests pass on the Mac |
-| A2a | **EpisodeWriter** | See the picked story as three episodes, edit them, or ask for a new outline | F4 | Code done; real-model check pending |
-| A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Next |
+| A2a | **EpisodeWriter** | See the picked story as three episodes, edit them, or ask for a new outline | F4 | Done; Gemini outline v2 is good |
+| A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Code done; real-model check pending |
 | A3 | **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
 | A4 | **FrameAgent** | See a picture of every asset, and of every shot drawn from those assets | F7 (consistent look) | Not started |
 | A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
@@ -90,6 +90,9 @@ Four things do not wait for part B, because adding them later means rewriting co
 | `GET /api/episodes?storyId=` | The outline of a story | Built |
 | `POST /api/episodes/write` | Writes a new outline for the picked story | Built |
 | `POST /api/episodes/edit` | Changes the text of one episode | Built |
+| `GET /api/screenplay?episodeId=` | The scenes and shots of an episode | Built |
+| `POST /api/screenplay/write` | Writes the screenplay of one episode | Built |
+| `POST /api/screenplay/edit-shot` | Changes one shot | Built |
 
 Each step adds its own calls. They answer directly for now; long ones become background jobs in B2.
 
@@ -111,3 +114,5 @@ Each step adds its own calls. They answer directly for now; long ones become bac
 | 2026-12-24 | When a Gemini model is busy, the app asks the next free one. This part of B2 came early because A2 makes more model calls. |
 | 2026-12-24 | When a reply breaks one of our rules, the model is told which one and gets one more try. |
 | 2026-12-24 | Everything the app creates is stored in PostgreSQL. Pictures, audio and video will be files, with their location in the database. |
+| 2026-12-24 | EpisodeWriter prompt v2: the first Gemini outline copied 81%, 51% and 38% of its phrases from the story. The prompt now asks for new events, and an episode that copies more than 30% is sent back. |
+| 2026-12-24 | The code, not the AI, controls timing: every line gets enough seconds to be spoken, and an episode is stretched or trimmed to 50 to 70 seconds. |

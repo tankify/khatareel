@@ -27,12 +27,18 @@ class ArchitectureTest {
         assertNoImports("application", name -> name.contains(".adapter."));
     }
 
+    /** Features in the order of the pipeline. Each one may use only the features before it. */
+    private static final List<String> FEATURES = List.of("story", "episode", "screenplay");
+
     @Test
-    void episodesUseStoriesOnlyThroughTheirApplicationLayer() throws IOException {
-        for (String layer : List.of("domain", "application", "adapter")) {
-            assertNoImports("episode/" + layer, name ->
-                    name.startsWith("com.kathareel.story.") && !name.contains(".application."));
-            assertNoImports("story/" + layer, name -> name.startsWith("com.kathareel.episode."));
+    void featuresUseOnlyEarlierFeaturesAndOnlyTheirApplicationLayer() throws IOException {
+        for (String feature : FEATURES) {
+            List<String> earlier = FEATURES.subList(0, FEATURES.indexOf(feature));
+            for (String layer : List.of("domain", "application", "adapter")) {
+                assertNoImports(feature + "/" + layer, name -> FEATURES.stream()
+                        .filter(other -> !other.equals(feature) && name.startsWith("com.kathareel." + other + "."))
+                        .anyMatch(other -> !earlier.contains(other) || !name.contains(".application.")));
+            }
         }
     }
 

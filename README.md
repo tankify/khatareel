@@ -2,7 +2,7 @@
 
 Turns a one-line idea into a story, then episodes, then one video per episode.
 
-**Working today (step 1):** type an idea, get three stories from a real model, scored and ranked, saved in `data/stories`.
+**Working today (step A1):** a web screen where you type an idea, compare three scored stories and pick one. Everything is saved in `data/stories`.
 
 ## Run it
 
@@ -23,10 +23,12 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 ./mvnw test                      # 1. build and run the tests
 cp .env.example .env             # 2. create your settings (starts on canned sample stories)
-./mvnw -q compile exec:java      # 3. run, then type your idea
+./mvnw -q compile exec:java      # 3. run, then open http://localhost:8080
 ```
 
-For real stories, open `.env`, set `KATHAREEL_PROVIDER` to `anthropic` or `gemini`, fill in that key, and run step 3 again.
+For real stories, open `.env`, set `KATHAREEL_PROVIDER` to `anthropic` or `gemini`, fill in that key, and run step 3 again. Press Ctrl+C to stop the app.
+
+To stay in the terminal instead: `./mvnw -q compile exec:java -Dexec.args="A boy finds an old bat"`
 
 In IntelliJ: open this folder, set the project SDK to 21, and run `Main`.
 
@@ -44,12 +46,14 @@ In IntelliJ: open this folder, set the project SDK to 21, and run `Main`.
 
 ```text
 Main                     wires everything together
+web                      a small local web server
 story/domain             Idea, Story, Score: plain rules
 story/application        StoryWriter, StoryJudge, CreateStories
-story/adapter            saves files, prints to the terminal
+story/adapter            web calls, saved files, terminal output
 modelgateway/application TextModel, the interface every provider implements
 modelgateway/adapter     Anthropic, Gemini, sample, retries
 resources/prompts        the prompts, one versioned file each
+resources/web            the web screen
 ```
 
 - [Requirements](docs/REQUIREMENTS.md)

@@ -13,6 +13,8 @@ import com.kathareel.story.domain.StoryBatch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** Runs the whole step, from idea to saved stories, on the sample model. */
@@ -49,6 +51,16 @@ class CreateStoriesTest {
 
     private CreateStories createStories(TextModel model) {
         JsonModel json = new JsonModel(model);
-        return new CreateStories(new StoryWriter(json), new StoryJudge(json), saved::add);
+        return new CreateStories(new StoryWriter(json), new StoryJudge(json), new StoryRepository() {
+            @Override
+            public void save(StoryBatch batch) {
+                saved.add(batch);
+            }
+
+            @Override
+            public Optional<StoryBatch> find(UUID batchId) {
+                return Optional.empty();
+            }
+        });
     }
 }

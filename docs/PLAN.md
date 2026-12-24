@@ -12,8 +12,8 @@ One Spring Boot application, split into strict feature modules. The design's sep
 
 | Concern | Local version | Later |
 |---|---|---|
-| Language and build | Java 21 and Maven; Spring Boot joins in step 3 | Same |
-| Database | JSON files now, PostgreSQL from step 3 | Managed PostgreSQL |
+| Language and build | Java 21 and Maven; Spring Boot joins in A3 | Same |
+| Database | JSON files now, PostgreSQL from A3 | Managed PostgreSQL |
 | Queue | Job table in PostgreSQL | Kafka or SQS, behind the same port |
 | Files | Local folder | S3 and a CDN, behind the same port |
 | Cache | In memory | Redis, behind the same port |
@@ -48,34 +48,44 @@ Job   1--* JobStep
 | Job | id, storyId, type, status, traceId |
 | JobStep | id, jobId, name, inputHash, status, attempts, error |
 
-## First API
-
-| Call | Result |
-|---|---|
-| `POST /ideas` | Starts story writing; returns a job ID |
-| `GET /ideas/{id}/stories` | Candidate stories with scores |
-| `POST /stories/{id}/select` | Starts episodes, assets and videos; returns a job ID |
-| `GET /jobs/{id}` | Status of each step |
-| `GET /episodes/{id}/video` | The finished MP4 |
-
 ## Steps
 
-One agent or one capability at a time. Each step ends with something that runs, and its tests pass before the next begins. [REQUIREMENTS.md](REQUIREMENTS.md) maps every requirement to a step.
+Functional requirements come first (part A), then non-functional ones (part B). Every step in part A adds its part to the web screen, so there is always something to try. A step is finished when its tests pass, we have tried it on the screen, and it is committed.
 
-| Step | We build | Done when | Status |
-|---|---|---|---|
-| 1 | **StoryWriter** agent | A real idea gives three different stories | Code done; real-model run pending |
-| 2 | **StoryJudge** agent and evals | Its ranking matches ours on 10 test ideas | First version works |
-| 3 | Spring Boot API and PostgreSQL | Ideas and stories are saved; a creator can pick one | Not started |
-| 4 | **EpisodeWriter** agent | The picked story becomes episodes, scenes and shots | Not started |
-| 5 | **AssetDesigner** agent | Characters, places and props are saved as locked versions with pictures | Not started |
-| 6 | **FrameAgent** | Every shot has a picture that matches its assets | Not started |
-| 7 | **VoiceAgent** | Every line has audio with timings | Not started |
-| 8 | **EpisodeCreator** | One MP4 per episode, with pictures timed to the voice | Not started |
-| 9 | Hardening | Circuit breaker, cache, rate limits, login, metrics, alerts and tripwires work | Not started |
-| 10 | Web screen | A creator goes from idea to video without the terminal | Not started |
+### Part A: from idea to video
 
-True lip sync and acting need an AI video model. Step 8 starts with moving pictures timed to the voice; a video model can replace that later behind the same port.
+| Step | We build | What you can do on the screen | Requirement | Status |
+|---|---|---|---|---|
+| A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Code done; real-model check pending |
+| A2 | **EpisodeWriter** | See the picked story as episodes, scenes and shots, and edit them | F4 | Next |
+| A3 | Database and **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
+| A4 | **FrameAgent** | See a picture of every asset, and of every shot drawn from those assets | F7 (consistent look) | Not started |
+| A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
+| A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Not started |
+
+After A6 the original brief works from start to finish. True lip sync and acting need an AI video model, which can replace the moving pictures of A6 behind the same port.
+
+### Part B: make it strong
+
+| Step | We build | Requirement |
+|---|---|---|
+| B1 | Quality: evals for every agent, guardrails, tripwires | N7, N8, N9 |
+| B2 | Reliability: circuit breaker, backup model, background jobs that resume | N5, N6, N16 |
+| B3 | Speed and scale: cache, parallel shots, rate limits | N2, N4, N10, N11 |
+| B4 | Access: login and roles | N12 |
+| B5 | Operations: health checks, metrics, tracing across services, alerts | N13, N15, N18, N19 |
+
+Four things do not wait for part B, because adding them later means rewriting code: readable structure (N3), logs with a trace ID (N14), tests (N17), and simple retries. They are already in place.
+
+## Web API
+
+| Call | Result | Status |
+|---|---|---|
+| `GET /api/info` | The model provider in use | Built |
+| `POST /api/stories/create` | Three scored stories for an idea | Built |
+| `POST /api/stories/select` | Saves the creator's pick | Built |
+
+Each step adds its own calls. They answer directly for now; long ones become background jobs in B2.
 
 ## Decisions
 
@@ -86,3 +96,5 @@ True lip sync and acting need an AI video model. Step 8 starts with moving pictu
 | 2026-12-24 | Real text model from the start. The provider is a setting: `anthropic`, `gemini` or `sample`. |
 | 2026-12-24 | Sachin stays in the story while this is a local project. Review before publishing it or generating his face or voice. |
 | 2026-12-24 | Free tools first: Gemini free tier for text and voice, a local image model for pictures, FFmpeg for movement. |
+| 2026-12-24 | Functional requirements first, then non-functional. |
+| 2026-12-24 | The web screen starts on the JDK's own web server, so it adds no dependency. Spring Boot replaces it in A3, when the database needs it. |

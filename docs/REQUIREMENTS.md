@@ -1,6 +1,6 @@
 # Requirements
 
-The original brief for KathaReel, tidied for spelling. Read this before changing the plan. Item numbers match the brief, which has no functional item 1.
+The original brief for KathaReel, tidied for spelling. Read this before changing the plan. Numbers match the brief, with F for functional and N for non-functional. The brief has no functional item 1.
 
 ## Goal
 
@@ -17,36 +17,36 @@ A content creation platform similar to InVideo: **one-line idea -> series of epi
 
 | # | Requirement | Plan step |
 |---|---|---|
-| 2 | A video for each episode | 6 to 8 |
-| 3 | Idea to several stories, with a way to find the best | 1 and 2 |
-| 4 | Break the story into a series of episodes | 4 |
-| 5 | Find the entities in the story (Yuvraj, Sachin, stadium, bat) | 5 |
-| 6 | Create the entities and store them in a database | 3 and 5 |
-| 7 | Keep a character's acting, video and sound in sync | 7 and 8 |
+| F2 | A video for each episode | A6 |
+| F3 | Idea to several stories, with a way to find the best | A1 |
+| F4 | Break the story into a series of episodes | A2 |
+| F5 | Find the entities in the story (Yuvraj, Sachin, stadium, bat) | A3 |
+| F6 | Create the entities and store them in a database | A3 |
+| F7 | Keep a character's acting, video and sound in sync | A4 to A6 |
 
 ## Non-functional requirements, and where each is built
 
 | # | Requirement | Plan step |
 |---|---|---|
-| 1 | Easy to use | 10 |
-| 2 | Scalability | 3 (stateless API), 9 |
-| 3 | Maintainable, readable code | Every step |
-| 4 | Latency and throughput | 8 (parallel shots), 9 |
-| 5 | Availability | 9 |
-| 6 | Fault tolerance | 1 (retries), 4 (resume after restart), 9 |
-| 7 | Evals | 2, then every agent |
-| 8 | Guardrails | 1 (basic), 9 |
-| 9 | Tripwires | 9 |
-| 10 | Rate limiting | 9 |
-| 11 | Caching | 9 |
-| 12 | Authentication and authorization | 9 |
-| 13 | Monitoring | 9 |
-| 14 | Logging | 1 |
-| 15 | Health checks | 3 |
-| 16 | Retries with circuit breaker | 1 (retries), 9 (circuit breaker) |
-| 17 | Unit and functional tests | Every step |
-| 18 | Distributed tracing with a trace ID | 1 (trace ID), 9 (across services) |
-| 19 | Alerting by notification and call | 9 |
+| N1 | Easy to use | Part A (web screen) |
+| N2 | Scalability | B3 |
+| N3 | Maintainable, readable code | Every step |
+| N4 | Latency and throughput | B3 |
+| N5 | Availability | B2 |
+| N6 | Fault tolerance | A1 (retries), B2 |
+| N7 | Evals | B1 |
+| N8 | Guardrails | A1 (basic), B1 |
+| N9 | Tripwires | B1 |
+| N10 | Rate limiting | B3 |
+| N11 | Caching | B3 |
+| N12 | Authentication and authorization | B4 |
+| N13 | Monitoring | B5 |
+| N14 | Logging | A1 |
+| N15 | Health checks | B5 |
+| N16 | Retries with circuit breaker | A1 (retries), B2 (circuit breaker) |
+| N17 | Unit and functional tests | Every step |
+| N18 | Distributed tracing with a trace ID | A1 (trace ID), B5 |
+| N19 | Alerting by notification and call | B5 |
 
 ## Original class sketch
 

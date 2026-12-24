@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class StoryBatchTest {
@@ -28,6 +29,15 @@ class StoryBatchTest {
     @Test
     void failsWhenEveryStoryIsUnsafe() {
         assertThrows(IllegalStateException.class, () -> StoryBatch.rank(IDEA, List.of(story("Unsafe", 10, false))));
+    }
+
+    @Test
+    void remembersThePickedStoryAndRejectsUnknownOnes() {
+        StoryBatch batch = StoryBatch.rank(IDEA, List.of(story("Only", 5, true)));
+        UUID storyId = batch.stories().get(0).story().id();
+
+        assertEquals(storyId, batch.select(storyId).selectedStoryId());
+        assertThrows(IllegalArgumentException.class, () -> batch.select(UUID.randomUUID()));
     }
 
     @Test

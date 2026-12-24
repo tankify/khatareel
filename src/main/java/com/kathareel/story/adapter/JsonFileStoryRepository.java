@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
+import java.util.UUID;
 
 /** Saves each batch as one readable JSON file. */
 public final class JsonFileStoryRepository implements StoryRepository {
@@ -20,12 +22,29 @@ public final class JsonFileStoryRepository implements StoryRepository {
 
     @Override
     public void save(StoryBatch batch) {
-        Path file = folder.resolve(batch.id() + ".json");
+        Path file = fileOf(batch.id());
         try {
             Files.createDirectories(folder);
             json.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), batch);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not save stories to " + file, e);
         }
+    }
+
+    @Override
+    public Optional<StoryBatch> find(UUID batchId) {
+        Path file = fileOf(batchId);
+        if (!Files.exists(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(json.readValue(file.toFile(), StoryBatch.class));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read stories from " + file, e);
+        }
+    }
+
+    private Path fileOf(UUID batchId) {
+        return folder.resolve(batchId + ".json");
     }
 }

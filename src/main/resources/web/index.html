@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KathaReel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <strong class="brand">KathaReel</strong>
+      <span id="provider"></span>
+    </div>
+    <form id="idea-form" class="wrap">
+      <h1><label for="idea">What is your story about?</label></h1>
+      <textarea id="idea" rows="3" maxlength="500" required
+        placeholder="One or two sentences are enough"></textarea>
+      <div class="actions">
+        <button id="write" type="submit">Write 3 stories</button>
+        <button id="example" type="button" class="quiet">Use the Shivaji Park example</button>
+        <span id="count">0 / 500</span>
+      </div>
+    </form>
+  </header>
+
+  <nav class="wrap" aria-label="Steps to a video">
+    <ol id="steps"></ol>
+  </nav>
+
+  <main class="wrap">
+    <p id="sample-note" class="note" hidden>
+      Sample mode: these stories are canned and ignore your idea. Set KATHAREEL_PROVIDER to gemini in .env, then restart.
+    </p>
+    <p id="status" role="status"></p>
+    <section id="stories" aria-label="Stories"></section>
+  </main>
+
+  <template id="story-template">
+    <article>
+      <div class="story-head">
+        <h2></h2>
+        <p class="average"></p>
+      </div>
+      <p class="logline"></p>
+      <dl class="marks"></dl>
+      <p class="reason"></p>
+      <p class="body"></p>
+      <button type="button" class="pick"></button>
+    </article>
+  </template>
+  <script src="/app.js"></script>
+</body>
+</html>

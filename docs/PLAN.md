@@ -1,25 +1,26 @@
 # Implementation plan
 
-Decisions are at the end. Steps not yet started can still change.
+Decisions are at the end. **Parts A and B are built.** "What is left" lists what still needs a person or a server.
 
 ## Goal of the first version
 
-On one laptop: submit the Shivaji Park idea, pick a story, and get one playable MP4 per episode. Stories come from a real model. The pictures and voices are placeholders. The pipeline, database, retries and tests are real.
+On one laptop: submit the Shivaji Park idea, pick a story, and get one playable MP4 per episode. Stories, pictures and voices come from real models, free of charge.
 
 ## Architecture
 
-One Spring Boot application, split into strict feature modules. The design's separate services become modules first. That keeps local running and debugging simple, and a module can become its own service when its load requires it. Video rendering would probably go first.
+One Java application, split into strict feature modules. The design's separate services become modules first. That keeps local running and debugging simple, and a module can become its own service when its load requires it. Video rendering would probably go first.
 
 | Concern | Local version | Later |
 |---|---|---|
-| Language and build | Java 21 and Maven; Spring Boot joins in B4, with login | Same |
-| Database | PostgreSQL in Postgres.app; tables created by numbered SQL files | Managed PostgreSQL |
-| Queue | Job table in PostgreSQL | Kafka or SQS, behind the same port |
-| Files | Local folder | S3 and a CDN, behind the same port |
-| Cache | In memory | Redis, behind the same port |
-| Models | Text: Claude or Gemini. Image, voice, video: mocks | Real providers, behind the same ports |
-| Video | FFmpeg joins frames and audio | A video model makes clips; FFmpeg still joins them |
-| Faults | Resilience4j | Same |
+| Language and build | Java 21 and Maven, with only Jackson and the PostgreSQL driver | Spring Boot, if the web part grows |
+| Database | PostgreSQL in Postgres.app; tables created by numbered SQL files; a small connection pool | Managed PostgreSQL |
+| Queue | Job table in PostgreSQL; many copies of the app can share it | Kafka or SQS, if one database is not enough |
+| Files | Local folder | S3 and a CDN, behind `FileStore` |
+| Cache | Files for voice lines and video clips; browsers keep pictures, voices and videos | S3; Redis for shared rate limits |
+| Models | Text: Gemini or Claude. Pictures: FLUX.2 klein. Voices: Kokoro | Others, behind the same ports |
+| Video | FFmpeg moves the pictures and adds voices and subtitles | An AI video model behind `VideoMaker` |
+| Faults | Our own circuit breaker, retries and job recovery | Same |
+| Monitoring | Operations page, `/metrics`, saved spans, log files | Prometheus, Grafana, OpenTelemetry |
 
 ## Data model
 
@@ -33,20 +34,23 @@ Changes from the original class sketch:
 Idea 1--* Story 1--* Episode 1--* Scene 1--* Shot
 Story 1--* Asset 1--* AssetVersion
 Shot  *--* AssetVersion
-Job   1--* JobStep
+Story 1--* VoiceRole;  Shot 1--1 Frame;  Shot 1--1 Recording;  Episode 1--1 Video
+User  1--* Session
 ```
 
 | Record | Main fields |
 |---|---|
-| Idea | id, text, ownerId |
-| Story | id, ideaId, title, body, score, status |
-| Episode | id, storyId, number, title, summary, videoUri |
-| Scene | id, episodeId, number, locationAssetId |
-| Shot | id, sceneId, number, action, dialogue, frameUri, audioUri, clipUri |
-| Asset | id, storyId, type (character, location, prop), name |
-| AssetVersion | id, assetId, version, description, imageUri, voiceId, locked |
-| Job | id, storyId, type, status, traceId |
-| JobStep | id, jobId, name, inputHash, status, attempts, error |
+| Idea, Story, Episode | what was written, and which story was picked |
+| Scene, Shot | place; action, speaker, line, emotion, seconds |
+| Asset, AssetVersion | name and other names; label, look, picture, locked |
+| Frame | picture, prompt, seed, and the asset versions it used |
+| VoiceRole, Recording | the voice of each speaker; sound file, length, and the words and voice it was made from |
+| Video | file, length, and a fingerprint of everything in it |
+| Job | kind, subject, status, step, attempts, trace ID, worker, heartbeat |
+| User, Session | name, role, password hash; token hash, end time |
+| Span, Alert, EvalRun | timed steps by trace ID; problems; results of quality checks |
+
+The files in `resources/db` have every column.
 
 ## Steps
 
@@ -60,25 +64,47 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 | DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Done; all 28 tests pass on the Mac |
 | A2a | **EpisodeWriter** | See the picked story as three episodes, edit them, or ask for a new outline | F4 | Done; Gemini outline v2 is good |
 | A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Done; works with Gemini |
-| A3a | **AssetDesigner**: looks | See every character, place and prop with one written look, and edit it | F5, F6 | Next |
-| A3b | **AssetDesigner**: pictures | See a picture of each asset, approve it or ask for another, then lock it | F6, F7 (consistent look) | Not started |
-| A4 | **FrameAgent** | See a picture of every shot, drawn from the locked asset pictures | F7 (consistent look) | Not started |
-| A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
-| A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Not started |
+| A3a | **AssetDesigner**: looks | See every character, place and prop with one written look, and edit it | F5, F6 | Done; tried on the Mac, also with two characters in one shot |
+| A3b | **AssetDesigner**: pictures | See a picture of each asset, approve it or ask for another, then lock it | F6, F7 (consistent look) | Done; tried on the Mac, also with two characters in one shot |
+| A4 | **FrameAgent** | See a picture of every shot, drawn from the locked asset pictures | F7 (consistent look) | Done; tried on the Mac, also with two characters in one shot |
+| A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Built and tested; first run on the Mac pending |
+| A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Built and tested; first run on the Mac pending |
 
 After A6 the original brief works from start to finish. True lip sync and acting need an AI video model, which can replace the moving pictures of A6 behind the same port.
 
 ### Part B: make it strong
 
-| Step | We build | Requirement |
+| Requirement | How it is met | Where |
 |---|---|---|
-| B1 | Quality: evals for every agent, guardrails, tripwires | N7, N8, N9 |
-| B2 | Reliability: circuit breaker, backup model, background jobs that resume | N5, N6, N16 |
-| B3 | Speed and scale: cache, parallel shots, rate limits | N2, N4, N10, N11 |
-| B4 | Access: login and roles | N12 |
-| B5 | Operations: health checks, metrics, tracing across services, alerts | N13, N15, N18, N19 |
+| N1 Easy to use | One click from story to videos; clear messages; works on a phone-sized window | `resources/web` |
+| N2 Scalability | Any number of app copies share the job queue; no work is tied to one copy | `job` |
+| N3 Readable code | Three layers per feature, checked by `ArchitectureTest` | everywhere |
+| N4 Latency, throughput | Clips made in parallel, connection pool, long work in the background | `video`, `database`, `job` |
+| N5 Availability | Unfinished jobs go on after a restart or crash; orderly shutdown; three text models | `job`, `modelgateway` |
+| N6 Fault tolerance | Every step saves its result and does only what is missing; videos are checked before they are saved | `production`, `video` |
+| N7 Evals | Fixed questions for the guardrails and writing agents, with saved results | `evaluation` |
+| N8 Guardrails | Every text people send, and every text a model gets or answers | `guard` |
+| N9 Tripwires | One hit stops the work; three in 10 minutes pause that person for 15; every hit is an alert | `guard` |
+| N10 Rate limiting | Token bucket per person: 600 requests and 120 changes a minute; 5 sign-in tries, then one a minute | `guard`, `account` |
+| N11 Caching | The same voice line or video clip is never made twice | `tool/FileCache` |
+| N12 Access | Viewer, Creator, Admin; hashed passwords; sessions of 7 days | `account`, `web` |
+| N13 Monitoring | Operations page and `/metrics` | `monitor` |
+| N14 Logging | Readable in the terminal, JSON lines in files, always with a trace ID | `config/Logs` |
+| N15 Health checks | `/health/live` and `/health/ready` | `monitor` |
+| N16 Retry, circuit breaker | Around every model and tool | `modelgateway` |
+| N17 Tests | Unit tests, and a functional test from idea to three real MP4 files | `src/test` |
+| N18 Tracing | One trace ID from the click through the job to each model call, saved for 14 days | `config/Trace`, `monitor` |
+| N19 Alerting | Operations page, Mac notification, and a web address such as ntfy.sh | `monitor` |
 
-Four things do not wait for part B, because adding them later means rewriting code: readable structure (N3), logs with a trace ID (N14), tests (N17), and simple retries. They are already in place.
+### What is left
+
+- **First run on the Mac:** the voice model and the downloaded FFmpeg were tested on Linux only.
+- **Phone calls** as alerts need a paid service such as Twilio. It would be one more `AlertChannel`.
+- **More than one server** needs shared files (S3) and shared rate limits (Redis). The queue is ready for it.
+- **People share one workspace.** Everyone who signs in sees all stories. Private workspaces need an owner on each idea.
+- **Guardrail words are English.** For other languages only the story judge checks safety, and only on stories.
+- **Before anyone else can reach the app:** HTTPS, new passwords, and a review of using Sachin's name.
+- **Real motion and lip sync** need an AI video model.
 
 ## Web API
 
@@ -94,8 +120,24 @@ Four things do not wait for part B, because adding them later means rewriting co
 | `GET /api/screenplay?episodeId=` | The scenes and shots of an episode | Built |
 | `POST /api/screenplay/write` | Writes the screenplay of one episode | Built |
 | `POST /api/screenplay/edit-shot` | Changes one shot | Built |
+| `GET /api/assets?storyId=` | Characters, places and props with their looks | Built |
+| `POST /api/assets/design` | Finds them and writes their looks; approved looks stay | Built |
+| `POST /api/assets/edit`, `draw`, `lock` | Changes, draws or locks one asset | Built |
+| `GET /api/frames?episodeId=` | The pictures of an episode, and which are out of date | Built |
+| `POST /api/frames/draw` | Draws one shot | Built |
+| `GET /api/pictures`, `sounds`, `videos` `?name=` | One file, or the asked part of it | Built |
+| `GET /api/voices?episodeId=` | The voices, lines and recordings of an episode | Built |
+| `POST /api/voices/record`, `change` | Records one line; gives a speaker another voice | Built |
+| `GET /api/video?episodeId=` | The video of an episode, if it is up to date, and what is missing | Built |
+| `POST /api/productions/episode`, `series` | Starts the job that makes one video, or all of them | Built |
+| `GET /api/jobs`, `POST /api/jobs/cancel` | Background jobs | Built |
+| `POST /api/session/sign-in`, `sign-out`, `password`; `GET /api/session` | The signed-in person | Built |
+| `GET /api/users`, `POST /api/users/add`, `role` | People (Admin) | Built |
+| `GET /api/monitor`, `GET /api/monitor/trace?id=`, `GET /metrics` | How the app is running (Admin) | Built |
+| `GET /api/evals`, `POST /api/evals/run` | Quality checks (Admin) | Built |
+| `GET /health/live`, `/health/ready` | Health, without sign-in | Built |
 
-Each step adds its own calls. They answer directly for now; long ones become background jobs in B2.
+Every other call needs a sign-in. Looking needs the role Viewer, changing needs Creator.
 
 ## Decisions
 
@@ -119,3 +161,18 @@ Each step adds its own calls. They answer directly for now; long ones become bac
 | 2026-12-24 | The code, not the AI, controls timing: every line gets enough seconds to be spoken, and an episode is stretched or trimmed to 40 to 70 seconds. |
 | 2026-12-24 | No minimum number of shots: asking again was slow. A short episode may run 40 seconds instead, so shots keep their natural length. |
 | 2026-12-24 | A busy Gemini model is left alone for 5 minutes, and a model that takes over 60 seconds counts as busy. |
+| 2026-12-24 | AssetDesigner and FrameAgent stay separate agents and share one image tool, the `picture` feature. |
+| 2026-12-24 | Pictures are drawn on the Mac by FLUX.2 klein 4B through mflux, free. The files are in `data/pictures`; the database keeps their names. |
+| 2026-12-24 | People's names never reach the image model. Each character has a label, such as "the boy in the blue cap". A real person gets an invented cartoon look. |
+| 2026-12-24 | A frame records the exact asset versions it used, so the app knows which pictures are out of date after a change. |
+| 2026-12-24 | The screen draws shots one request at a time, so drawing can stop and continue. A job queue can replace this in B2. |
+| 2026-12-24 | Cloudflare Workers AI is a second free way to draw, with the same FLUX.2 klein model. FLUX.1 Schnell was rejected because it cannot follow reference pictures. |
+| 2026-12-24 | JSON2Video is not used: FFmpeg does the same without a watermark. Magic Hour may be tested for motion and lip sync after A6. |
+| 2026-12-24 | Voices are spoken on the computer by Kokoro. Gemini's free voices were rejected: users report a limit of 10 requests a day, and one series has about 30 lines. |
+| 2026-12-24 | `uv`, which already runs the picture model, also brings the voice model and FFmpeg. So there is nothing new to install by hand. |
+| 2026-12-24 | The voice is recorded first and measured; the video is then cut to it. No line is ever cut off. |
+| 2026-12-24 | Subtitles are drawn by Java, because not every FFmpeg can draw text, and Java can use any font on the computer. |
+| 2026-12-24 | The job queue is a PostgreSQL table with SKIP LOCKED. It needs no extra server and is safe with many workers. |
+| 2026-12-24 | Login works without Spring Boot, so it did not have to replace the web server. The JDK's PBKDF2 hashes passwords with 600,000 rounds. |
+| 2026-12-24 | The circuit breaker is our own class of about 80 lines instead of Resilience4j: no new dependency, and the Gemini fallback uses the same one. |
+| 2026-12-24 | Users Chirag (Creator) and Admin (Admin) start with the password 123456, as asked. The app listens only on this computer and reminds people to change it. |

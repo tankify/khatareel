@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.kathareel.config.Settings;
+import com.kathareel.SampleModels;
 import com.kathareel.database.TestDatabase;
 import com.kathareel.episode.application.EditEpisode;
 import com.kathareel.episode.application.EpisodeRepository;
@@ -14,7 +14,6 @@ import com.kathareel.episode.application.WriteEpisodes;
 import com.kathareel.episode.domain.Episode;
 import com.kathareel.episode.domain.EpisodePlan;
 import com.kathareel.episode.domain.SeriesFormat;
-import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.story.adapter.PostgresStoryRepository;
 import com.kathareel.story.application.StoryRepository;
@@ -24,7 +23,6 @@ import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.Story;
 import com.kathareel.story.domain.StoryBatch;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -60,7 +58,7 @@ class EpisodeFlowTest {
     }
 
     private static WriteEpisodes writeEpisodes(StoryRepository stories, EpisodeRepository episodes) {
-        JsonModel model = new JsonModel(TextModelFactory.create(new Settings(Map.of("KATHAREEL_PROVIDER", "sample"))));
+        JsonModel model = SampleModels.text();
         return new WriteEpisodes(new StoryFeaturePickedStories(stories),
                 new EpisodeWriter(model, SeriesFormat.shortSeries("English")), episodes);
     }

@@ -1,0 +1,7 @@
+{"assets": [
+  {"type": "CHARACTER", "name": "Yuvraj", "aliases": [], "label": "the boy in the blue cap", "look": "Sample look. A slim ten-year-old boy with warm brown skin, short black hair, a round face and big eyes. Bright blue cap, white cricket shirt with one green button, white trousers, worn red shoes."},
+  {"type": "CHARACTER", "name": "The Batter", "aliases": ["Batter"], "label": "the tall man in the orange jersey", "look": "Sample look. A tall man of about forty with light brown skin, curly dark hair with grey sides and a short beard. Orange jersey, dark grey trousers, white pads, white shoes, a yellow wristband."},
+  {"type": "PLACE", "name": "Park bench", "aliases": [], "label": "the green bench under a banyan tree", "look": "Sample look. A green wooden bench under a wide banyan tree with hanging roots. Dusty brown ground, a low white wall behind it, short dry grass and a red water tap on the left."},
+  {"type": "PLACE", "name": "Practice nets", "aliases": [], "label": "the practice nets", "look": "Sample look. A long cage of dark green nets on grey metal poles. A pale clay strip runs through it to three wooden stumps. Low trees and cream buildings stand far behind."},
+  {"type": "PROP", "name": "blindfold", "aliases": [], "label": "a purple cloth blindfold", "look": "Sample look. A narrow strip of soft purple cloth, about sixty centimetres long, with a small white stitched star at one end and slightly frayed edges."}
+]}

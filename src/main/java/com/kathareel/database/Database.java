@@ -3,15 +3,15 @@ package com.kathareel.database;
 import com.kathareel.config.Settings;
 import java.sql.Connection;
 import java.sql.SQLException;
-import javax.sql.DataSource;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /** Runs work against PostgreSQL. Each piece of work is one transaction: all of it is saved, or none. */
 public final class Database {
 
+    private static final int MAX_CONNECTIONS = 10;
     private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/kathareel";
 
-    private final DataSource dataSource;
+    private final ConnectionPool pool;
     private final String url;
 
     public Database(String url, String user, String password) {
@@ -19,7 +19,7 @@ public final class Database {
         postgres.setUrl(url);
         postgres.setUser(user);
         postgres.setPassword(password);
-        this.dataSource = postgres;
+        this.pool = new ConnectionPool(postgres, MAX_CONNECTIONS);
         this.url = url;
     }
 
@@ -31,24 +31,32 @@ public final class Database {
     }
 
     public <T> T inTransaction(Work<T> work) {
-        try (Connection connection = open()) {
-            connection.setAutoCommit(false);
-            try {
-                T result = work.run(connection);
-                connection.commit();
-                return result;
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            }
+        Connection connection = open();
+        boolean reusable = false;
+        try {
+            T result = work.run(connection);
+            connection.commit();
+            reusable = true;
+            return result;
         } catch (SQLException e) {
             throw new DatabaseException("The database refused the request: " + e.getMessage(), e);
+        } finally {
+            if (reusable) {
+                pool.giveBack(connection);
+            } else {
+                pool.discard(connection); // closing it undoes the unfinished work
+            }
         }
+    }
+
+    /** Closes the idle connections. */
+    public void close() {
+        pool.close();
     }
 
     private Connection open() {
         try {
-            return dataSource.getConnection();
+            return pool.take();
         } catch (SQLException e) {
             throw new DatabaseException("Could not open the database at " + url
                     + ". Check that Postgres.app is running. Details: " + e.getMessage(), e);

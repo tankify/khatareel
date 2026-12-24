@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in to KathaReel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="sign-in">
+  <main class="wrap">
+    <h1>KathaReel</h1>
+    <p>One idea in, a series of short videos out.</p>
+    <form id="sign-in-form" class="episode">
+      <label>Name <input name="name" autocomplete="username" maxlength="40" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="actions"><button type="submit">Sign in</button></div>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module" src="/sign-in.js"></script>
+</body>
+</html>

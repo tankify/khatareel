@@ -5,8 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.kathareel.config.Settings;
-import com.kathareel.modelgateway.adapter.TextModelFactory;
+import com.kathareel.SampleModels;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.story.application.CreateStories;
 import com.kathareel.story.application.InMemoryStoryRepository;
@@ -14,12 +13,12 @@ import com.kathareel.story.application.SelectStory;
 import com.kathareel.story.application.StoryJudge;
 import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.application.StoryWriter;
+import com.kathareel.web.Gate;
 import com.kathareel.web.WebServer;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -68,10 +67,9 @@ class StoryApiTest {
     }
 
     private static void withServer(Check check) throws Exception {
-        JsonModel model = new JsonModel(
-                TextModelFactory.create(new Settings(Map.of("KATHAREEL_PROVIDER", "sample"))));
+        JsonModel model = SampleModels.text();
         StoryRepository repository = new InMemoryStoryRepository();
-        WebServer server = new WebServer(0);
+        WebServer server = new WebServer(0, Gate.open());
         new StoryApi(
                 new CreateStories(new StoryWriter(model), new StoryJudge(model), repository),
                 new SelectStory(repository),

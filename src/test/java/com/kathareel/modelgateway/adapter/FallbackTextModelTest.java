@@ -4,7 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.kathareel.modelgateway.adapter.FallbackTextModel.NamedModel;
+import com.kathareel.modelgateway.adapter.FallbackTextModel.Candidate;
+import com.kathareel.modelgateway.application.CircuitBreakers;
 import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.modelgateway.application.TextModel;
@@ -75,10 +76,11 @@ class FallbackTextModelTest {
     }
 
     private FallbackTextModel models(TextModel... models) {
-        List<NamedModel> named = IntStream.range(0, models.length)
-                .mapToObj(i -> new NamedModel("model-" + i, models[i]))
+        CircuitBreakers breakers = new CircuitBreakers(() -> now);
+        List<Candidate> candidates = IntStream.range(0, models.length)
+                .mapToObj(i -> new Candidate(models[i], breakers.create("model-" + i, 1, Duration.ofMinutes(5))))
                 .toList();
-        return new FallbackTextModel(named, Duration.ofMinutes(5), () -> now);
+        return new FallbackTextModel(candidates);
     }
 
     private static TextModel failing(String message, boolean retryable) {

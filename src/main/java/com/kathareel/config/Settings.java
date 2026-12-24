@@ -1,12 +1,16 @@
 package com.kathareel.config;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Reads settings from environment variables first, then from the .env file. */
 public final class Settings {
@@ -33,6 +37,18 @@ public final class Settings {
     public String require(String name) {
         return find(name).orElseThrow(() ->
                 new IllegalArgumentException("Setting " + name + " is missing. Add it to the .env file."));
+    }
+
+    /** Where commands are installed: the folders of the terminal, plus the usual ones on a Mac. */
+    public List<Path> commandFolders() {
+        Stream<Path> terminal = Arrays.stream(find("PATH").orElse("").split(File.pathSeparator))
+                .filter(folder -> !folder.isBlank())
+                .map(Path::of);
+        Stream<Path> usual = Stream.of(
+                Path.of(System.getProperty("user.home"), ".local", "bin"),
+                Path.of("/opt/homebrew/bin"),
+                Path.of("/usr/local/bin"));
+        return Stream.concat(terminal, usual).distinct().toList();
     }
 
     private static Map<String, String> readEnvFile(Path envFile) {

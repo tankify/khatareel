@@ -29,24 +29,24 @@ A content creation platform similar to InVideo: **one-line idea -> series of epi
 | # | Requirement | Plan step |
 |---|---|---|
 | N1 | Easy to use | Part A (web screen) |
-| N2 | Scalability | B3 |
+| N2 | Scalability | Part B in PLAN.md |
 | N3 | Maintainable, readable code | Every step |
-| N4 | Latency and throughput | B3 |
-| N5 | Availability | B2 |
-| N6 | Fault tolerance | A1 (retries), B2 |
-| N7 | Evals | B1 |
-| N8 | Guardrails | A1 (basic), B1 |
-| N9 | Tripwires | B1 |
-| N10 | Rate limiting | B3 |
-| N11 | Caching | B3 |
-| N12 | Authentication and authorization | B4 |
-| N13 | Monitoring | B5 |
+| N4 | Latency and throughput | Part B in PLAN.md |
+| N5 | Availability | Part B in PLAN.md |
+| N6 | Fault tolerance | Part B in PLAN.md |
+| N7 | Evals | Part B in PLAN.md |
+| N8 | Guardrails | Part B in PLAN.md |
+| N9 | Tripwires | Part B in PLAN.md |
+| N10 | Rate limiting | Part B in PLAN.md |
+| N11 | Caching | Part B in PLAN.md |
+| N12 | Authentication and authorization | Part B in PLAN.md |
+| N13 | Monitoring | Part B in PLAN.md |
 | N14 | Logging | A1 |
-| N15 | Health checks | B5 |
-| N16 | Retries with circuit breaker | A1 (retries), B2 (circuit breaker) |
+| N15 | Health checks | Part B in PLAN.md |
+| N16 | Retries with circuit breaker | Part B in PLAN.md |
 | N17 | Unit and functional tests | Every step |
-| N18 | Distributed tracing with a trace ID | A1 (trace ID), B5 |
-| N19 | Alerting by notification and call | B5 |
+| N18 | Distributed tracing with a trace ID | Part B in PLAN.md |
+| N19 | Alerting by notification and call | Part B in PLAN.md |
 
 ## Original class sketch
 

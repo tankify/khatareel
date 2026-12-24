@@ -1,5 +1,5 @@
 // Step 3: the scenes and shots of one episode.
-import { byId, fromTemplate } from './screen.js';
+import { byId, episodeTabs, fromTemplate } from './screen.js';
 
 const TARGET_SECONDS = 60;
 const TEXT_FIELDS = ['action', 'speaker', 'line', 'emotion'];
@@ -7,7 +7,7 @@ const TEXT_FIELDS = ['action', 'speaker', 'line', 'emotion'];
 export function drawScreenplay({ episodes, episode, screenplay, shotDraft, busy }, actions) {
   byId('film-title').textContent = episode ? `${episode.number}. ${episode.title}` : '';
   byId('film-ending').textContent = episode?.cliffhanger ? `Ends on: ${episode.cliffhanger}` : 'The story ends here.';
-  byId('episode-tabs').replaceChildren(...episodes.map(each => episodeTab(each, episode, busy, actions)));
+  byId('episode-tabs').replaceChildren(...episodeTabs(episodes, episode, busy, actions.choose));
 
   const scenes = screenplay?.scenes ?? [];
   const write = byId('write-screenplay');
@@ -16,17 +16,6 @@ export function drawScreenplay({ episodes, episode, screenplay, shotDraft, busy 
   write.disabled = busy;
   byId('length').textContent = scenes.length ? `${screenplay.totalSeconds} s of about ${TARGET_SECONDS} s` : '';
   byId('scenes').replaceChildren(...scenes.map(scene => sceneBlock(scene, shotDraft, busy, actions)));
-}
-
-function episodeTab(each, episode, busy, { choose }) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'quiet';
-  button.textContent = `Episode ${each.number}`;
-  button.disabled = busy;
-  if (each.id === episode?.id) button.setAttribute('aria-current', 'true');
-  button.addEventListener('click', () => choose(each));
-  return button;
 }
 
 function sceneBlock(scene, draft, busy, actions) {

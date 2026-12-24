@@ -4,14 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.kathareel.config.Settings;
+import com.kathareel.SampleModels;
 import com.kathareel.database.Database;
 import com.kathareel.database.TestDatabase;
 import com.kathareel.episode.adapter.PostgresEpisodeRepository;
 import com.kathareel.episode.application.EpisodeRepository;
 import com.kathareel.episode.domain.Episode;
 import com.kathareel.episode.domain.EpisodePlan;
-import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.screenplay.application.EditShot;
 import com.kathareel.screenplay.application.ScreenplayRepository;
@@ -26,7 +25,6 @@ import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.Story;
 import com.kathareel.story.domain.StoryBatch;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -77,7 +75,7 @@ class ScreenplayFlowTest {
     }
 
     private static WriteScreenplay writeScreenplay(EpisodeRepository episodes, ScreenplayRepository screenplays) {
-        JsonModel model = new JsonModel(TextModelFactory.create(new Settings(Map.of("KATHAREEL_PROVIDER", "sample"))));
+        JsonModel model = SampleModels.text();
         return new WriteScreenplay(new EpisodeFeatureEpisodesToFilm(episodes),
                 new ScreenplayWriter(model, 60, "English"), screenplays);
     }

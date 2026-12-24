@@ -1,53 +1,45 @@
 package com.kathareel.modelgateway.adapter;
 
+import com.kathareel.config.Trace;
+import com.kathareel.modelgateway.application.CircuitBreaker;
 import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.modelgateway.application.TextModel;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.InstantSource;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Decorator: when a model is busy or out of quota, asks the next one in the list.
- * It remembers the busy one and leaves it alone for a while, so later calls do not wait for it again.
+ * Each model has its own circuit breaker, so later calls do not wait for a busy one again.
  */
 final class FallbackTextModel implements TextModel {
 
     private static final System.Logger LOG = System.getLogger(FallbackTextModel.class.getName());
 
-    private final List<NamedModel> models;
-    private final Duration restTime;
-    private final InstantSource clock;
-    private final Map<String, Instant> restingUntil = new ConcurrentHashMap<>();
+    private final List<Candidate> candidates;
 
-    FallbackTextModel(List<NamedModel> models, Duration restTime, InstantSource clock) {
-        if (models.isEmpty()) {
+    FallbackTextModel(List<Candidate> candidates) {
+        if (candidates.isEmpty()) {
             throw new IllegalArgumentException("At least one model is needed.");
         }
-        this.models = List.copyOf(models);
-        this.restTime = restTime;
-        this.clock = clock;
+        this.candidates = List.copyOf(candidates);
     }
 
     @Override
     public String complete(Prompt prompt) {
         ModelException lastFailure = null;
-        for (NamedModel candidate : modelsToAsk()) {
+        for (Candidate candidate : candidatesToAsk()) {
+            CircuitBreaker breaker = candidate.breaker();
             try {
-                LOG.log(System.Logger.Level.INFO, "Asking {0} for {1}", candidate.name(), prompt.name());
-                String reply = candidate.model().complete(prompt);
-                LOG.log(System.Logger.Level.INFO, "{0} answered", candidate.name());
+                LOG.log(System.Logger.Level.INFO, "Asking {0} for {1}", breaker.service(), prompt.name());
+                String reply = Trace.span(breaker.service(), () -> candidate.model().complete(prompt));
+                breaker.succeeded();
                 return reply;
             } catch (ModelException e) {
                 if (!e.retryable()) {
                     throw e;
                 }
-                restingUntil.put(candidate.name(), clock.instant().plus(restTime));
-                LOG.log(System.Logger.Level.WARNING, "{0} is not available, leaving it alone for {1} minutes: {2}",
-                        candidate.name(), restTime.toMinutes(), e.getMessage());
+                breaker.failed();
+                LOG.log(System.Logger.Level.WARNING, "{0} is not available: {1}", breaker.service(), e.getMessage());
                 lastFailure = e;
             }
         }
@@ -56,14 +48,12 @@ final class FallbackTextModel implements TextModel {
     }
 
     /** The models that are not resting. If all of them are, it is still better to try than to give up. */
-    private List<NamedModel> modelsToAsk() {
-        Instant now = clock.instant();
-        List<NamedModel> rested = models.stream()
-                .filter(model -> !restingUntil.getOrDefault(model.name(), Instant.MIN).isAfter(now))
-                .toList();
-        return rested.isEmpty() ? models : rested;
+    private List<Candidate> candidatesToAsk() {
+        List<Candidate> rested = candidates.stream().filter(candidate -> !candidate.breaker().isOpen()).toList();
+        return rested.isEmpty() ? candidates : rested;
     }
 
-    record NamedModel(String name, TextModel model) {
+    /** One model and the circuit breaker that watches it. */
+    record Candidate(TextModel model, CircuitBreaker breaker) {
     }
 }

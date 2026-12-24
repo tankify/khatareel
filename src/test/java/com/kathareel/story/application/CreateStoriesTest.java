@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kathareel.config.Settings;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
+import com.kathareel.modelgateway.application.CircuitBreakers;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.modelgateway.application.TextModel;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.StoryBatch;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,8 @@ class CreateStoriesTest {
 
     @Test
     void writesScoresRanksAndSavesStories() {
-        TextModel sample = TextModelFactory.create(new Settings(Map.of("KATHAREEL_PROVIDER", "sample")));
+        TextModel sample = TextModelFactory.create(
+                new Settings(Map.of("KATHAREEL_PROVIDER", "sample")), new CircuitBreakers(InstantSource.system()));
 
         StoryBatch batch = createStories(sample).from(IDEA);
 

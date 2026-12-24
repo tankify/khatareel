@@ -46,10 +46,11 @@ header button.quiet { color: var(--on-stage); box-shadow: inset 0 0 0 1px #a97fa
 
 main { padding-block: 26px 70px; }
 .note { padding: 12px 16px; border-radius: 8px; background: var(--accent); color: var(--on-accent); }
+.note + .note, #jobs:not(:empty) { margin-top: 12px; }
 #status { min-height: 26px; margin-block: 12px; }
 #status.error { color: var(--error); font-weight: 600; }
 
-#stories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 34px; }
+#stories, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 34px; }
 article { display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
 article.picked { border-color: transparent; box-shadow: 0 0 0 3px var(--accent); }
 .story-head { display: flex; justify-content: space-between; gap: 14px; }
@@ -74,7 +75,7 @@ article.picked { border-color: transparent; box-shadow: 0 0 0 3px var(--accent);
 #episodes li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding-block: 28px; border-bottom: 1px solid var(--line); }
 .number { font-size: 52px; font-weight: 700; line-height: .95; }
 .episode { display: grid; gap: 12px; max-width: 72ch; }
-.episode h3 { font-size: 23px; line-height: 1.2; }
+h3 { font-size: 23px; line-height: 1.2; }
 .ending { font-weight: 600; }
 form.episode { grid-column: 2 / -1; }
 .episode label { display: grid; gap: 6px; font-weight: 600; }
@@ -82,7 +83,7 @@ form.episode { grid-column: 2 / -1; }
 
 .row-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-#episode-tabs [aria-current] { background: var(--ink); color: var(--page); }
+.tabs [aria-current] { background: var(--ink); color: var(--page); }
 .scene { margin-top: 38px; }
 .scene ol { margin-top: 12px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .scene li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding-block: 18px; border-bottom: 1px solid var(--line); }
@@ -91,6 +92,45 @@ form.episode { grid-column: 2 / -1; }
 .shot { display: grid; gap: 6px; max-width: 72ch; }
 .line { font-weight: 600; }
 .details { color: var(--soft); font-size: 15px; }
+
+.cards { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); margin-top: 18px; }
+.picture { display: grid; place-items: center; min-height: 180px; border-radius: 8px; background: light-dark(#eee7f2, #251a32); overflow: hidden; }
+.picture img { display: block; width: 100%; }
+.no-picture, .state { color: var(--soft); font-size: 15px; }
+article.locked { border-color: transparent; box-shadow: 0 0 0 3px var(--accent); }
+.locked .state { color: var(--ink); font-weight: 700; }
+.look { font-size: 15px; }
+article .row-actions { margin-top: auto; }
+.cards > form.episode { align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
+
+a.button { display: inline-grid; place-items: center; min-height: 46px; padding: 0 22px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
+button.link { min-height: 0; padding: 4px 0; border-radius: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.account { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; align-items: center; font-size: 15px; }
+
+#jobs { display: grid; gap: 12px; }
+.job { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 18px; border-radius: 12px; background: light-dark(#eee7f2, #251a32); }
+.job p { color: var(--soft); }
+.job button { flex: none; }
+.job.error { box-shadow: inset 0 0 0 2px var(--error); }
+
+.roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 18px 26px; margin-top: 14px; }
+.roles label { display: grid; gap: 6px; font-weight: 600; }
+audio { width: min(420px, 100%); height: 40px; }
+#player { display: block; width: 100%; margin-top: 22px; border-radius: 12px; background: #000; aspect-ratio: 16 / 9; }
+
+select, .inline input { min-height: 46px; padding: 0 13px; border: 1px solid var(--soft); border-radius: 8px; background: var(--page); color: var(--ink); font: inherit; }
+.inline { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 14px; }
+.hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.table { overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+td { overflow-wrap: anywhere; min-width: 90px; }
+
+.sign-in main { display: grid; gap: 18px; max-width: 440px; padding-top: 12vh; }
+
+/* Viewers see everything but the buttons that change something. The server refuses these requests as well. */
+.read-only :is(#idea-form .actions, #write-episodes, #make-series, #write-screenplay, #find-assets, #draw-assets,
+  #lock-assets, #draw-frames, .pick, .edit, .shot + .quiet, article .row-actions) { display: none !important; }
 
 @media (max-width: 600px) {
   #episodes li { grid-template-columns: minmax(0, 1fr); }

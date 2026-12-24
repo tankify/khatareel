@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
+import com.kathareel.modelgateway.application.Retry;
 import com.kathareel.modelgateway.application.TextModel;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -56,10 +57,10 @@ class ProviderTest {
     void retriesABusyServer() throws IOException {
         try (FakeServer server = new FakeServer(200, CLAUDE_REPLY)) {
             server.failuresBeforeSuccess = 2;
-            TextModel model = new RetryingTextModel(
-                    new AnthropicTextModel(server.uri(), "key", "some-model"), 3, Duration.ofMillis(1));
+            TextModel claude = new AnthropicTextModel(server.uri(), "key", "some-model");
+            Retry retry = new Retry(3, Duration.ofMillis(1));
 
-            assertEquals("Namaste", model.complete(PROMPT));
+            assertEquals("Namaste", retry.call("test", () -> claude.complete(PROMPT)));
             assertEquals(3, server.calls.get());
         }
     }
@@ -68,10 +69,10 @@ class ProviderTest {
     void doesNotRetryAWrongKeyAndNeverShowsIt() throws IOException {
         String error = "{\"error\": {\"message\": \"invalid x-api-key\"}}";
         try (FakeServer server = new FakeServer(401, error)) {
-            TextModel model = new RetryingTextModel(
-                    new AnthropicTextModel(server.uri(), "my-secret", "some-model"), 3, Duration.ofMillis(1));
+            TextModel claude = new AnthropicTextModel(server.uri(), "my-secret", "some-model");
+            Retry retry = new Retry(3, Duration.ofMillis(1));
 
-            ModelException e = assertThrows(ModelException.class, () -> model.complete(PROMPT));
+            ModelException e = assertThrows(ModelException.class, () -> retry.call("test", () -> claude.complete(PROMPT)));
 
             assertEquals(1, server.calls.get());
             assertTrue(e.getMessage().contains("401"));

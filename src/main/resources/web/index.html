@@ -11,7 +11,12 @@
   <header>
     <div class="wrap top">
       <strong class="brand">KathaReel</strong>
-      <span id="provider"></span>
+      <div class="account">
+        <span id="provider"></span>
+        <button id="to-admin" type="button" class="link" hidden>Operations</button>
+        <button id="to-account" type="button" class="link"></button>
+        <button id="sign-out" type="button" class="link">Sign out</button>
+      </div>
     </div>
     <form id="idea-form" class="wrap" data-view="stories">
       <h1><label for="idea">What is your story about?</label></h1>
@@ -28,6 +33,7 @@
       <p id="picked-logline"></p>
       <div class="actions">
         <button id="write-episodes" type="button"></button>
+        <button id="make-series" type="button" hidden>Make all videos</button>
       </div>
     </div>
     <div class="wrap picked-story" data-view="screenplay" hidden>
@@ -36,6 +42,53 @@
       <div class="actions">
         <button id="write-screenplay" type="button"></button>
         <span id="length"></span>
+      </div>
+    </div>
+    <div class="wrap picked-story" data-view="assets" hidden>
+      <h1>Characters, places and props</h1>
+      <p>Everything here is drawn once and locked, so it looks the same in every shot.</p>
+      <div class="actions">
+        <button id="find-assets" type="button"></button>
+        <button id="draw-assets" type="button"></button>
+        <button id="lock-assets" type="button"></button>
+        <button id="to-frames" type="button"></button>
+        <button id="stop-assets" type="button" class="quiet">Stop</button>
+      </div>
+    </div>
+    <div class="wrap picked-story" data-view="frames" hidden>
+      <h1 id="frame-title"></h1>
+      <p id="frame-count"></p>
+      <div class="actions">
+        <button id="draw-frames" type="button"></button>
+        <button id="stop-frames" type="button" class="quiet">Stop</button>
+      </div>
+    </div>
+    <div class="wrap picked-story" data-view="voices" hidden>
+      <h1 id="voice-title"></h1>
+      <p id="voice-count"></p>
+      <div class="actions">
+        <button id="record-voices" type="button"></button>
+        <button id="stop-voices" type="button" class="quiet">Stop</button>
+      </div>
+    </div>
+    <div class="wrap picked-story" data-view="video" hidden>
+      <h1 id="video-title"></h1>
+      <p id="video-state"></p>
+      <div class="actions">
+        <button id="make-video" type="button"></button>
+        <a id="download-video" class="button">Download</a>
+      </div>
+    </div>
+    <div class="wrap picked-story" data-view="account" hidden>
+      <h1 id="account-title"></h1>
+      <p id="account-role"></p>
+    </div>
+    <div class="wrap picked-story" data-view="admin" hidden>
+      <h1>How KathaReel is running</h1>
+      <p id="admin-state"></p>
+      <div class="actions">
+        <button id="run-evals" type="button">Check the agents</button>
+        <button id="refresh-admin" type="button" class="quiet">Refresh</button>
       </div>
     </div>
   </header>
@@ -48,6 +101,10 @@
     <p id="sample-note" class="note" hidden>
       Sample mode: new results are canned and ignore your idea. Set KATHAREEL_PROVIDER to gemini in .env, then restart.
     </p>
+    <p id="password-note" class="note" hidden>
+      You are still using the starting password. Click your name at the top to choose your own.
+    </p>
+    <div id="jobs" aria-live="polite"></div>
     <p id="status" role="status"></p>
     <div data-view="stories">
       <section id="stories" aria-label="Stories"></section>
@@ -60,10 +117,110 @@
       <ol id="episodes" aria-label="Episodes"></ol>
     </div>
     <div data-view="screenplay" hidden>
-      <div id="episode-tabs" class="actions"></div>
+      <div id="episode-tabs" class="actions tabs"></div>
       <div id="scenes"></div>
     </div>
+    <div data-view="assets" hidden>
+      <div id="assets"></div>
+    </div>
+    <div data-view="frames" hidden>
+      <div id="frame-tabs" class="actions tabs"></div>
+      <div id="frames" class="cards"></div>
+    </div>
+    <div data-view="voices" hidden>
+      <div id="voice-tabs" class="actions tabs"></div>
+      <section class="scene">
+        <h2>Who sounds like what</h2>
+        <div id="roles" class="roles"></div>
+      </section>
+      <section class="scene">
+        <h2>Lines</h2>
+        <ol id="lines"></ol>
+      </section>
+    </div>
+    <div data-view="video" hidden>
+      <div id="video-tabs" class="actions tabs"></div>
+      <video id="player" controls playsinline preload="metadata"></video>
+    </div>
+    <div data-view="account" hidden>
+      <form id="password-form" class="episode">
+        <label>Current password <input name="oldPassword" type="password" autocomplete="current-password" required></label>
+        <label>New password, at least 8 characters
+          <input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+        <div class="actions"><button type="submit">Change password</button></div>
+      </form>
+    </div>
+    <div data-view="admin" hidden>
+      <section class="scene">
+        <h2>Health</h2>
+        <div class="table"><table id="checks"></table></div>
+      </section>
+      <section class="scene">
+        <h2>Alerts</h2>
+        <div class="table"><table id="alerts"></table></div>
+      </section>
+      <section class="scene">
+        <h2>Follow a trace</h2>
+        <p>Every error message and every job shows a trace ID. Paste one to see each step it took.</p>
+        <form id="trace-form" class="inline">
+          <label class="hidden-label" for="trace-id">Trace ID</label>
+          <input id="trace-id" maxlength="40" placeholder="Trace ID" required>
+          <button type="submit">Show steps</button>
+        </form>
+        <div class="table"><table id="spans"></table></div>
+      </section>
+      <section class="scene">
+        <h2>Speed since the start</h2>
+        <div class="table"><table id="work"></table></div>
+      </section>
+      <section class="scene">
+        <h2>Quality of the agents</h2>
+        <div class="table"><table id="evals"></table></div>
+      </section>
+      <section class="scene">
+        <h2>People</h2>
+        <div class="table"><table id="users"></table></div>
+        <form id="user-form" class="inline">
+          <input name="name" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off" required>
+          <select name="role" aria-label="Role">
+            <option value="VIEWER">Viewer: only looks</option>
+            <option value="CREATOR">Creator: makes videos</option>
+            <option value="ADMIN">Admin: also manages people</option>
+          </select>
+          <input name="password" type="password" minlength="8" placeholder="Starting password" autocomplete="new-password"
+            aria-label="Starting password" required>
+          <button type="submit">Add person</button>
+        </form>
+      </section>
+    </div>
   </main>
+
+  <template id="job-template">
+    <section class="job">
+      <div>
+        <strong></strong>
+        <p></p>
+      </div>
+      <button type="button" class="quiet">Cancel</button>
+    </section>
+  </template>
+
+  <template id="role-template">
+    <label><span></span><select></select></label>
+  </template>
+
+  <template id="line-template">
+    <li>
+      <span class="seconds"></span>
+      <div class="shot">
+        <p class="line"></p>
+        <p class="details"></p>
+        <audio controls preload="none" hidden></audio>
+        <p class="note">The words or the voice changed after this recording.</p>
+      </div>
+      <button type="button" class="quiet"></button>
+    </li>
+  </template>
 
   <template id="story-template">
     <article>
@@ -148,6 +305,51 @@
         </div>
       </form>
     </li>
+  </template>
+
+  <template id="asset-group-template">
+    <section class="scene">
+      <h2></h2>
+      <div class="cards"></div>
+    </section>
+  </template>
+
+  <template id="asset-template">
+    <article>
+      <div class="picture"><img hidden alt=""><p class="no-picture">Not drawn yet</p></div>
+      <h3></h3>
+      <p class="state"></p>
+      <p class="look"></p>
+      <div class="row-actions">
+        <button type="button" class="draw"></button>
+        <button type="button" class="lock"></button>
+        <button type="button" class="quiet edit"></button>
+      </div>
+    </article>
+  </template>
+
+  <template id="asset-editor-template">
+    <form class="episode">
+      <h3></h3>
+      <p class="note">This look is locked. Saving starts a new version, and its shots need new pictures.</p>
+      <label>Short label, without a name <input name="label" maxlength="80" required></label>
+      <label>Look <textarea name="look" rows="9" required></textarea></label>
+      <div class="actions">
+        <button type="submit">Save</button>
+        <button type="button" class="quiet cancel">Cancel</button>
+      </div>
+    </form>
+  </template>
+
+  <template id="frame-template">
+    <article>
+      <div class="picture"><img hidden alt=""><p class="no-picture">Not drawn yet</p></div>
+      <h3></h3>
+      <p class="action"></p>
+      <p class="line"></p>
+      <p class="note">The shot or a look changed after this picture. Draw it again.</p>
+      <div class="row-actions"><button type="button" class="quiet"></button></div>
+    </article>
   </template>
   <script type="module" src="/app.js"></script>
 </body>

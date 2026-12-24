@@ -19,11 +19,13 @@ class ScreenplayWriterTest {
             UUID.randomUUID(), 2, "One Tip", "He tries and fails.", "Who is watching?", "1. The Bench\n2. One Tip");
     private static final String SILENT = shot("", "", 5);
 
+    private static final String GOOD = scenes(SILENT, SILENT + "," + SILENT);
+
     private final List<Prompt> sent = new ArrayList<>();
 
     @Test
     void numbersShotsThroughTheWholeEpisode() {
-        Screenplay screenplay = writerReplying(scenes(SILENT, SILENT + "," + SILENT)).write(EPISODE);
+        Screenplay screenplay = writerReplying(GOOD).write(EPISODE);
 
         assertEquals(EPISODE.id(), screenplay.episodeId());
         assertEquals(1, screenplay.scenes().get(0).shots().get(0).number());
@@ -34,14 +36,14 @@ class ScreenplayWriterTest {
     void givesALineTheTimeItNeeds() {
         String rushed = shot("Yuvraj", "one two three four five six seven eight nine ten", 1);
 
-        Shot spoken = writerReplying(scenes(rushed, SILENT)).write(EPISODE).scenes().get(0).shots().get(0);
+        Shot spoken = writerReplying(scenes(rushed, SILENT + "," + SILENT)).write(EPISODE).scenes().get(0).shots().get(0);
 
         assertTrue(spoken.seconds() >= 4);
     }
 
     @Test
     void sendsTheWholeOutlineAndThisEpisode() {
-        writerReplying(scenes(SILENT, SILENT)).write(EPISODE);
+        writerReplying(GOOD).write(EPISODE);
 
         assertTrue(sent.get(0).input().contains("1. The Bench"));
         assertTrue(sent.get(0).input().contains("Episode 2: One Tip"));
@@ -52,9 +54,17 @@ class ScreenplayWriterTest {
     void asksAgainWhenAStrangerSpeaks() {
         String stranger = scenes(shot("Meera", "Hello", 3), SILENT);
 
-        writerReplying(stranger, scenes(SILENT, SILENT)).write(EPISODE);
+        writerReplying(stranger, GOOD).write(EPISODE);
 
         assertTrue(sent.get(1).instructions().contains("Meera speaks in shot 1 but is not one of its characters"));
+    }
+
+    @Test
+    void keepsNaturalLengthsWhenThereAreFewShots() {
+        Screenplay screenplay = writerReplying(scenes(SILENT, SILENT)).write(EPISODE);
+
+        assertEquals(10, screenplay.totalSeconds());
+        assertEquals(1, sent.size());
     }
 
     private ScreenplayWriter writerReplying(String... replies) {

@@ -16,16 +16,20 @@ import java.util.Set;
 final class JsonHttpClient {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration REPLY_TIMEOUT = Duration.ofMinutes(3);
     private static final Set<Integer> RETRYABLE_CLIENT_ERRORS = Set.of(408, 409, 429);
 
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
+    private final Duration replyTimeout;
+
+    JsonHttpClient(Duration replyTimeout) {
+        this.replyTimeout = replyTimeout;
+    }
 
     JsonNode post(URI uri, Map<String, String> headers, Object body) {
         try {
             HttpRequest.Builder request = HttpRequest.newBuilder(uri)
-                    .timeout(REPLY_TIMEOUT)
+                    .timeout(replyTimeout)
                     .header("content-type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
             headers.forEach(request::header);

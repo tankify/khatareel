@@ -5,6 +5,7 @@ import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.modelgateway.application.TextModel;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -16,7 +17,10 @@ final class GeminiTextModel implements TextModel {
     static final List<String> FREE_MODELS =
             List.of("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite");
 
-    private final JsonHttpClient http = new JsonHttpClient();
+    /** Short, because another free model can answer when this one is overloaded. */
+    private static final Duration REPLY_TIMEOUT = Duration.ofSeconds(60);
+
+    private final JsonHttpClient http = new JsonHttpClient(REPLY_TIMEOUT);
     private final URI base;
     private final String apiKey;
     private final String model;

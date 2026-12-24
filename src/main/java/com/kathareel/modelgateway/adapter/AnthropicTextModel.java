@@ -5,6 +5,7 @@ import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.modelgateway.application.TextModel;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +19,9 @@ final class AnthropicTextModel implements TextModel {
     /** Covers the model's thinking as well as its answer. */
     private static final int MAX_TOKENS = 16_000;
 
-    private final JsonHttpClient http = new JsonHttpClient();
+    private static final Duration REPLY_TIMEOUT = Duration.ofMinutes(3);
+
+    private final JsonHttpClient http = new JsonHttpClient(REPLY_TIMEOUT);
     private final URI base;
     private final String apiKey;
     private final String model;

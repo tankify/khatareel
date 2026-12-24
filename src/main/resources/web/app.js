@@ -176,7 +176,7 @@ byId('write-episodes').addEventListener('click', () => {
 byId('write-screenplay').addEventListener('click', () => {
   if (state.screenplay?.scenes.length && !confirm('This replaces this screenplay, including your edits. Continue?')) return;
   state.shotDraft = null;
-  runner.run('Writing scenes and shots. This can take a minute or two.', async () => {
+  runner.run('Writing scenes and shots. This can take a minute.', async () => {
     state.screenplay = await call('/api/screenplay/write', { episodeId: state.episode.id });
   });
 });

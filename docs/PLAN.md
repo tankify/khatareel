@@ -59,9 +59,10 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 | A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Done; tried with Gemini |
 | DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Done; all 28 tests pass on the Mac |
 | A2a | **EpisodeWriter** | See the picked story as three episodes, edit them, or ask for a new outline | F4 | Done; Gemini outline v2 is good |
-| A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Code done; real-model check pending |
-| A3 | **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
-| A4 | **FrameAgent** | See a picture of every asset, and of every shot drawn from those assets | F7 (consistent look) | Not started |
+| A2b | **ScreenplayWriter** | See each episode as scenes and shots, and edit or redo them | F4 | Done; works with Gemini |
+| A3a | **AssetDesigner**: looks | See every character, place and prop with one written look, and edit it | F5, F6 | Next |
+| A3b | **AssetDesigner**: pictures | See a picture of each asset, approve it or ask for another, then lock it | F6, F7 (consistent look) | Not started |
+| A4 | **FrameAgent** | See a picture of every shot, drawn from the locked asset pictures | F7 (consistent look) | Not started |
 | A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
 | A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Not started |
 
@@ -115,4 +116,6 @@ Each step adds its own calls. They answer directly for now; long ones become bac
 | 2026-12-24 | When a reply breaks one of our rules, the model is told which one and gets one more try. |
 | 2026-12-24 | Everything the app creates is stored in PostgreSQL. Pictures, audio and video will be files, with their location in the database. |
 | 2026-12-24 | EpisodeWriter prompt v2: the first Gemini outline copied 81%, 51% and 38% of its phrases from the story. The prompt now asks for new events, and an episode that copies more than 30% is sent back. |
-| 2026-12-24 | The code, not the AI, controls timing: every line gets enough seconds to be spoken, and an episode is stretched or trimmed to 50 to 70 seconds. |
+| 2026-12-24 | The code, not the AI, controls timing: every line gets enough seconds to be spoken, and an episode is stretched or trimmed to 40 to 70 seconds. |
+| 2026-12-24 | No minimum number of shots: asking again was slow. A short episode may run 40 seconds instead, so shots keep their natural length. |
+| 2026-12-24 | A busy Gemini model is left alone for 5 minutes, and a model that takes over 60 seconds counts as busy. |

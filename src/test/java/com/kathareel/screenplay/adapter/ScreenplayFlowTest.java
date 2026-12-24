@@ -46,7 +46,7 @@ class ScreenplayFlowTest {
             Screenplay kept = writeScreenplay.forEpisode(second);
             Screenplay written = writeScreenplay.forEpisode(first);
             assertEquals(written, screenplays.findByEpisode(first).orElseThrow());
-            assertTrue(written.totalSeconds() >= 50 && written.totalSeconds() <= 70);
+            assertTrue(written.totalSeconds() >= 40 && written.totalSeconds() <= 70);
 
             Shot shot = written.scenes().get(1).shots().get(0);
             Screenplay edited = new EditShot(screenplays).edit(first, shot.id(),

@@ -16,8 +16,9 @@ import java.util.UUID;
 public final class ScreenplayWriter {
 
     private static final PromptTemplate PROMPT = PromptTemplate.load("screenplay-writer-v1");
-    /** How far an episode may be from its target length. */
-    private static final int TOLERANCE_SECONDS = 10;
+    /** A natural short episode is better than stretched shots, so there is more room below than above. */
+    private static final int MAX_SECONDS_SHORT = 20;
+    private static final int MAX_SECONDS_LONG = 10;
 
     private final JsonModel model;
     private final int targetSeconds;
@@ -52,7 +53,7 @@ public final class ScreenplayWriter {
             scenes.add(new Scene(UUID.randomUUID(), scenes.size() + 1, draft.place(), draft.timeOfDay(), shots));
         }
         return new Screenplay(episodeId, scenes)
-                .fitTo(targetSeconds - TOLERANCE_SECONDS, targetSeconds + TOLERANCE_SECONDS);
+                .fitTo(targetSeconds - MAX_SECONDS_SHORT, targetSeconds + MAX_SECONDS_LONG);
     }
 
     /** Gives the line the time it needs, whatever length the model guessed. */

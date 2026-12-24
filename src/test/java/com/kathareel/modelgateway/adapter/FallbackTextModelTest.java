@@ -8,7 +8,11 @@ import com.kathareel.modelgateway.adapter.FallbackTextModel.NamedModel;
 import com.kathareel.modelgateway.application.ModelException;
 import com.kathareel.modelgateway.application.Prompt;
 import com.kathareel.modelgateway.application.TextModel;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class FallbackTextModelTest {
@@ -17,6 +21,8 @@ class FallbackTextModelTest {
     private static final TextModel BUSY = failing("busy", true);
     private static final TextModel WRONG_KEY = failing("wrong key", false);
     private static final TextModel WORKING = prompt -> "answer";
+
+    private Instant now = Instant.parse("2026-12-24T06:00:00Z");
 
     @Test
     void asksTheNextModelWhenOneIsBusy() {
@@ -37,8 +43,42 @@ class FallbackTextModelTest {
         assertTrue(e.getMessage().contains("Every model is busy"));
     }
 
-    private static FallbackTextModel models(TextModel... models) {
-        return new FallbackTextModel(List.of(models).stream().map(model -> new NamedModel("name", model)).toList());
+    @Test
+    void leavesABusyModelAloneForFiveMinutes() {
+        AtomicInteger callsToBusy = new AtomicInteger();
+        FallbackTextModel model = models(prompt -> {
+            callsToBusy.incrementAndGet();
+            return BUSY.complete(prompt);
+        }, WORKING);
+
+        model.complete(PROMPT);
+        model.complete(PROMPT);
+        assertEquals(1, callsToBusy.get());
+
+        now = now.plus(Duration.ofMinutes(5));
+        model.complete(PROMPT);
+        assertEquals(2, callsToBusy.get());
+    }
+
+    @Test
+    void triesRestingModelsWhenNothingElseIsLeft() {
+        AtomicInteger calls = new AtomicInteger();
+        FallbackTextModel model = models(prompt -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new ModelException("busy", true);
+            }
+            return "answer";
+        });
+
+        assertThrows(ModelException.class, () -> model.complete(PROMPT));
+        assertEquals("answer", model.complete(PROMPT));
+    }
+
+    private FallbackTextModel models(TextModel... models) {
+        List<NamedModel> named = IntStream.range(0, models.length)
+                .mapToObj(i -> new NamedModel("model-" + i, models[i]))
+                .toList();
+        return new FallbackTextModel(named, Duration.ofMinutes(5), () -> now);
     }
 
     private static TextModel failing(String message, boolean retryable) {

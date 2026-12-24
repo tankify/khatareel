@@ -57,3 +57,10 @@ article.picked { border-color: transparent; box-shadow: 0 0 0 3px var(--accent);
 .reason { color: var(--soft); font-size: 15px; }
 .body { white-space: pre-line; }
 .pick { margin-top: auto; }
+
+#earlier { margin-top: 46px; }
+#recent { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+#recent li { border-bottom: 1px solid var(--line); }
+#recent button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 13px 8px; border-radius: 0; background: transparent; color: var(--ink); font-weight: 400; text-align: left; }
+#recent button span:last-child { flex: none; max-width: 45%; color: var(--soft); }
+#recent button[aria-current="true"] { font-weight: 700; }

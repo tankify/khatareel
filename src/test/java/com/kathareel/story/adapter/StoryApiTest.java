@@ -9,6 +9,7 @@ import com.kathareel.config.Settings;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.story.application.CreateStories;
+import com.kathareel.story.application.InMemoryStoryRepository;
 import com.kathareel.story.application.SelectStory;
 import com.kathareel.story.application.StoryJudge;
 import com.kathareel.story.application.StoryRepository;
@@ -18,13 +19,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Functional test: does what the web screen does, over real HTTP and real files, on the sample model. */
+/** Functional test: does what the web screen does, over real HTTP, on the sample model. */
 class StoryApiTest {
 
     private static final String JSON = "application/json";
@@ -44,6 +43,9 @@ class StoryApiTest {
 
             UUID saved = repository.find(UUID.fromString(batchId)).orElseThrow().selectedStoryId();
             assertEquals(storyId, saved.toString());
+
+            JsonNode recent = json.readTree(get(port, "recent").body());
+            assertEquals(storyId, recent.path(0).path("selectedStoryId").asText());
         });
     }
 
@@ -68,12 +70,12 @@ class StoryApiTest {
     private static void withServer(Check check) throws Exception {
         JsonModel model = new JsonModel(
                 TextModelFactory.create(new Settings(Map.of("KATHAREEL_PROVIDER", "sample"))));
-        Path folder = Files.createTempDirectory("kathareel-test");
-        StoryRepository repository = new JsonFileStoryRepository(folder);
+        StoryRepository repository = new InMemoryStoryRepository();
         WebServer server = new WebServer(0);
         new StoryApi(
                 new CreateStories(new StoryWriter(model), new StoryJudge(model), repository),
-                new SelectStory(repository)).addTo(server);
+                new SelectStory(repository),
+                repository).addTo(server);
         server.start();
         try {
             check.run(server.port(), repository);
@@ -87,6 +89,12 @@ class StoryApiTest {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/stories/" + action))
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> get(int port, String action) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/stories/" + action))
                 .build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }

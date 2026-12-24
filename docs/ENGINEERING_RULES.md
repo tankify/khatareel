@@ -56,6 +56,6 @@ Do not add a pattern before there is a second case that needs it, except at the 
 ## Tests
 
 1. Domain rules: fast unit tests without Spring.
-2. Adapters: contract tests, and Testcontainers for PostgreSQL.
+2. Adapters: contract tests. PostgreSQL tests run in a temporary schema when `KATHAREEL_TEST_DB_URL` is set.
 3. One functional test takes the Shivaji Park idea all the way to a video file, using mocks.
 4. A bug fix starts with a test that fails.

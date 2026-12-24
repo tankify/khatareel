@@ -2,6 +2,7 @@ package com.kathareel.story.adapter;
 
 import com.kathareel.story.application.CreateStories;
 import com.kathareel.story.application.SelectStory;
+import com.kathareel.story.application.StoryRepository;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.ScoredStory;
 import com.kathareel.story.domain.StoryBatch;
@@ -12,17 +13,26 @@ import java.util.UUID;
 /** Offers the story use cases to the web screen. */
 public final class StoryApi {
 
+    private static final int RECENT_LIMIT = 10;
+
     private final CreateStories createStories;
     private final SelectStory selectStory;
+    private final StoryRepository repository;
 
-    public StoryApi(CreateStories createStories, SelectStory selectStory) {
+    public StoryApi(CreateStories createStories, SelectStory selectStory, StoryRepository repository) {
         this.createStories = createStories;
         this.selectStory = selectStory;
+        this.repository = repository;
     }
 
     public void addTo(WebServer server) {
+        server.get("/api/stories/recent", this::recent);
         server.post("/api/stories/create", CreateRequest.class, this::create);
         server.post("/api/stories/select", SelectRequest.class, this::select);
+    }
+
+    private List<BatchView> recent() {
+        return repository.findRecent(RECENT_LIMIT).stream().map(BatchView::of).toList();
     }
 
     private BatchView create(CreateRequest request) {

@@ -2,9 +2,11 @@ package com.kathareel;
 
 import com.kathareel.config.Settings;
 import com.kathareel.config.Trace;
+import com.kathareel.database.Database;
+import com.kathareel.database.SchemaMigrator;
 import com.kathareel.modelgateway.adapter.TextModelFactory;
 import com.kathareel.modelgateway.application.JsonModel;
-import com.kathareel.story.adapter.JsonFileStoryRepository;
+import com.kathareel.story.adapter.PostgresStoryRepository;
 import com.kathareel.story.adapter.StoryApi;
 import com.kathareel.story.adapter.StoryPrinter;
 import com.kathareel.story.application.CreateStories;
@@ -35,7 +37,9 @@ public final class Main {
         Trace.start();
         try {
             Settings settings = Settings.load(Path.of(".env"));
-            StoryRepository repository = new JsonFileStoryRepository(Path.of("data", "stories"));
+            Database database = Database.connect(settings);
+            new SchemaMigrator(database).migrate();
+            StoryRepository repository = new PostgresStoryRepository(database);
             CreateStories createStories = createStories(settings, repository);
 
             System.out.println("Model provider: " + settings.require("KATHAREEL_PROVIDER"));
@@ -43,7 +47,7 @@ public final class Main {
                 new StoryPrinter(System.out).print(createStories.from(Idea.of(String.join(" ", args))));
                 return;
             }
-            startWeb(settings, new StoryApi(createStories, new SelectStory(repository)));
+            startWeb(settings, new StoryApi(createStories, new SelectStory(repository), repository));
         } catch (RuntimeException e) {
             System.err.println("Failed: " + e.getMessage() + " (trace " + Trace.current() + ")");
             System.exit(1);

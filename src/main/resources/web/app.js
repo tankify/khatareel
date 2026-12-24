@@ -8,6 +8,7 @@ const idea = byId('idea');
 const status = byId('status');
 
 let batch = null;
+let recent = [];
 let busy = false;
 
 async function call(path, body) {
@@ -60,6 +61,36 @@ function render() {
   byId('count').textContent = `${idea.value.length} / 500`;
   renderSteps();
   byId('stories').replaceChildren(...(batch ? batch.stories.map(storyCard) : []));
+  byId('earlier').hidden = recent.length === 0;
+  byId('recent').replaceChildren(...recent.map(recentRow));
+}
+
+async function loadRecent() {
+  recent = await call('/api/stories/recent');
+  render();
+}
+
+function recentRow(earlier) {
+  const picked = earlier.stories.find(story => story.id === earlier.selectedStoryId);
+  const text = document.createElement('span');
+  text.textContent = earlier.idea;
+  const state = document.createElement('span');
+  state.textContent = picked ? `Picked: ${picked.title}` : 'Nothing picked yet';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.disabled = busy;
+  button.setAttribute('aria-current', String(earlier.id === batch?.id));
+  button.append(text, state);
+  button.addEventListener('click', () => {
+    batch = earlier;
+    idea.value = earlier.idea;
+    showStatus('');
+    render();
+    byId('stories').scrollIntoView({ block: 'center' });
+  });
+  const row = document.createElement('li');
+  row.append(button);
+  return row;
 }
 
 function renderSteps() {
@@ -91,6 +122,7 @@ function storyCard(story) {
   button.disabled = picked || busy;
   button.addEventListener('click', () => run('Saving your pick.', async () => {
     batch = await call('/api/stories/select', { batchId: batch.id, storyId: story.id });
+    await loadRecent();
   }));
   return card;
 }
@@ -113,6 +145,7 @@ byId('idea-form').addEventListener('submit', event => {
   batch = null;
   run('Writing and scoring three stories. This can take a minute.', async () => {
     batch = await call('/api/stories/create', { idea: idea.value });
+    await loadRecent();
   });
 });
 byId('example').addEventListener('click', () => {
@@ -128,4 +161,5 @@ call('/api/info')
     byId('provider').textContent = `Model: ${info.provider}`;
     byId('sample-note').hidden = info.provider !== 'sample';
   })
+  .then(loadRecent)
   .catch(error => showStatus(error.message, true));

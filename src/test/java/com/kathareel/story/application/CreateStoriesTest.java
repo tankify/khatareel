@@ -10,11 +10,8 @@ import com.kathareel.modelgateway.application.JsonModel;
 import com.kathareel.modelgateway.application.TextModel;
 import com.kathareel.story.domain.Idea;
 import com.kathareel.story.domain.StoryBatch;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** Runs the whole step, from idea to saved stories, on the sample model. */
@@ -22,7 +19,7 @@ class CreateStoriesTest {
 
     private static final Idea IDEA = Idea.of("Yuvraj meets a famous batter in Shivaji Park");
 
-    private final List<StoryBatch> saved = new ArrayList<>();
+    private final InMemoryStoryRepository saved = new InMemoryStoryRepository();
 
     @Test
     void writesScoresRanksAndSavesStories() {
@@ -32,7 +29,7 @@ class CreateStoriesTest {
 
         assertEquals(3, batch.stories().size());
         assertEquals("Sample: Watch the Ball", batch.stories().get(0).story().title());
-        assertEquals(List.of(batch), saved);
+        assertEquals(List.of(batch), saved.findRecent(10));
     }
 
     @Test
@@ -42,7 +39,7 @@ class CreateStoriesTest {
                 : "{\"stories\": [" + draft("one") + "," + draft("two") + "," + draft("three") + "]}";
 
         assertThrows(IllegalStateException.class, () -> createStories(badJudge).from(IDEA));
-        assertTrue(saved.isEmpty());
+        assertTrue(saved.findRecent(10).isEmpty());
     }
 
     private static String draft(String body) {
@@ -51,16 +48,6 @@ class CreateStoriesTest {
 
     private CreateStories createStories(TextModel model) {
         JsonModel json = new JsonModel(model);
-        return new CreateStories(new StoryWriter(json), new StoryJudge(json), new StoryRepository() {
-            @Override
-            public void save(StoryBatch batch) {
-                saved.add(batch);
-            }
-
-            @Override
-            public Optional<StoryBatch> find(UUID batchId) {
-                return Optional.empty();
-            }
-        });
+        return new CreateStories(new StoryWriter(json), new StoryJudge(json), saved);
     }
 }

@@ -2,11 +2,11 @@
 
 Turns a one-line idea into a story, then episodes, then one video per episode.
 
-**Working today (step A1):** a web screen where you type an idea, compare three scored stories and pick one. Everything is saved in `data/stories`.
+**Working today (step A1):** a web screen where you type an idea, compare three scored stories and pick one. Everything is saved in PostgreSQL.
 
 ## Run it
 
-You need a Java 21 JDK and internet access. Maven downloads itself on the first run.
+You need a Java 21 JDK, internet access, and [Postgres.app](https://postgresapp.com) running with a database named `kathareel`. The app creates its own tables. Maven downloads itself on the first run.
 
 One time only, create the file that tells `mvnw` which Maven to download:
 
@@ -28,6 +28,9 @@ cp .env.example .env             # 2. create your settings (starts on canned sam
 
 For real stories, open `.env`, set `KATHAREEL_PROVIDER` to `anthropic` or `gemini`, fill in that key, and run step 3 again. Press Ctrl+C to stop the app.
 
+To also test the database code (it uses a temporary area, never your stories):
+`KATHAREEL_TEST_DB_URL=jdbc:postgresql://localhost:5432/kathareel ./mvnw test`
+
 To stay in the terminal instead: `./mvnw -q compile exec:java -Dexec.args="A boy finds an old bat"`
 
 In IntelliJ: open this folder, set the project SDK to 21, and run `Main`.
@@ -39,6 +42,8 @@ In IntelliJ: open this folder, set the project SDK to 21, and run `Main`.
 | `Unable to find any JVMs matching version "21"` | Install a Java 21 JDK, or use the one IntelliJ downloaded |
 | `release version 21 not supported` | `JAVA_HOME` points to an older Java; run the `export` line again |
 | `Failed to fetch https://repo.maven.apache.org/...` | Your network blocks Maven Central; try without the VPN or office network |
+| `Could not open the database` | Open Postgres.app and press Start |
+| `database "kathareel" does not exist` | Run `/Applications/Postgres.app/Contents/Versions/latest/bin/createdb kathareel` |
 | `answered 401` | The key in `.env` is wrong |
 | `answered 429` | You reached the provider's limit; wait, then try again |
 
@@ -49,11 +54,13 @@ Main                     wires everything together
 web                      a small local web server
 story/domain             Idea, Story, Score: plain rules
 story/application        StoryWriter, StoryJudge, CreateStories
-story/adapter            web calls, saved files, terminal output
+story/adapter            web calls, database code, terminal output
+database                 connection, transactions, table updates
 modelgateway/application TextModel, the interface every provider implements
 modelgateway/adapter     Anthropic, Gemini, sample, retries
 resources/prompts        the prompts, one versioned file each
 resources/web            the web screen
+resources/db             the tables, one numbered file per change
 ```
 
 - [Requirements](docs/REQUIREMENTS.md)

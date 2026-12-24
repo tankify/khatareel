@@ -12,8 +12,8 @@ One Spring Boot application, split into strict feature modules. The design's sep
 
 | Concern | Local version | Later |
 |---|---|---|
-| Language and build | Java 21 and Maven; Spring Boot joins in A3 | Same |
-| Database | JSON files now, PostgreSQL from A3 | Managed PostgreSQL |
+| Language and build | Java 21 and Maven; Spring Boot joins in B4, with login | Same |
+| Database | PostgreSQL in Postgres.app; tables created by numbered SQL files | Managed PostgreSQL |
 | Queue | Job table in PostgreSQL | Kafka or SQS, behind the same port |
 | Files | Local folder | S3 and a CDN, behind the same port |
 | Cache | In memory | Redis, behind the same port |
@@ -56,9 +56,10 @@ Functional requirements come first (part A), then non-functional ones (part B). 
 
 | Step | We build | What you can do on the screen | Requirement | Status |
 |---|---|---|---|---|
-| A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Code done; real-model check pending |
+| A1 | **StoryWriter**, **StoryJudge**, web screen | Type an idea, compare three scored stories, pick one | F3 | Done; tried with Gemini |
+| DB | PostgreSQL for ideas, stories and picks | Come back to earlier ideas after a restart | F6 (first part) | Code done; first run on the Mac pending |
 | A2 | **EpisodeWriter** | See the picked story as episodes, scenes and shots, and edit them | F4 | Next |
-| A3 | Database and **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
+| A3 | **AssetDesigner** | See the characters, places and props found in the story, each with one locked description | F5, F6 | Not started |
 | A4 | **FrameAgent** | See a picture of every asset, and of every shot drawn from those assets | F7 (consistent look) | Not started |
 | A5 | **VoiceAgent** | Play every line, with one fixed voice per character | F7 (sound) | Not started |
 | A6 | **EpisodeCreator** | Watch and download one MP4 per episode, with pictures timed to the voice | F2, F7 (sync) | Not started |
@@ -82,6 +83,7 @@ Four things do not wait for part B, because adding them later means rewriting co
 | Call | Result | Status |
 |---|---|---|
 | `GET /api/info` | The model provider in use | Built |
+| `GET /api/stories/recent` | The ten latest ideas with their stories | Built |
 | `POST /api/stories/create` | Three scored stories for an idea | Built |
 | `POST /api/stories/select` | Saves the creator's pick | Built |
 
@@ -97,4 +99,6 @@ Each step adds its own calls. They answer directly for now; long ones become bac
 | 2026-12-24 | Sachin stays in the story while this is a local project. Review before publishing it or generating his face or voice. |
 | 2026-12-24 | Free tools first: Gemini free tier for text and voice, a local image model for pictures, FFmpeg for movement. |
 | 2026-12-24 | Functional requirements first, then non-functional. |
-| 2026-12-24 | The web screen starts on the JDK's own web server, so it adds no dependency. Spring Boot replaces it in A3, when the database needs it. |
+| 2026-12-24 | The web screen uses the JDK's own web server, so it adds no dependency. Spring Boot replaces it in B4, when login needs it. |
+| 2026-12-24 | The database comes before A2, because episodes, scenes and shots link to each other. PostgreSQL through Postgres.app, viewed with DBeaver. |
+| 2026-12-24 | EpisodeWriter must expand the picked story: Gemini's first stories were each mostly one scene. |
